@@ -1,0 +1,83 @@
+"""Central dependency container for MemoraX FastAPI application.
+
+Holds shared repository and deterministic service instances in app state so
+requests operate consistently on the same memory store without re-creating
+a repository per request.
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+
+from fastapi import Request
+
+from app.models.schemas import SourceConfig
+from app.repositories import InMemoryMemoryRepository, MemoryRepository
+from app.services.event_ledger import EventLedger
+from app.services.impact_simulator import DependencyImpactSimulator
+from app.services.temporal_engine import TemporalEngine
+from app.services.triage_kernel import TriageKernel
+
+
+def default_sources() -> list[SourceConfig]:
+    """Configurable illustrative source priors initialized for the in-memory runtime."""
+    return [
+        SourceConfig(name="official_rfc", source_type="architecture_spec", reliability_prior=0.92),
+        SourceConfig(name="security_audit", source_type="signed_audit", reliability_prior=0.95),
+        SourceConfig(name="telemetry_log", source_type="system_telemetry", reliability_prior=0.90),
+        SourceConfig(name="senior_engineer", source_type="human_expert", reliability_prior=0.84),
+        SourceConfig(name="oncall_alert", source_type="monitoring_bot", reliability_prior=0.78),
+        SourceConfig(name="chat_slack", source_type="informal_chat", reliability_prior=0.35),
+    ]
+
+
+@dataclass
+class MemoraXContainer:
+    """Shared service container bound to FastAPI app.state."""
+
+    repo: MemoryRepository
+    temporal: TemporalEngine
+    simulator: DependencyImpactSimulator
+    ledger: EventLedger
+    kernel: TriageKernel
+
+
+def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer:
+    """Construct a wired MemoraXContainer over a shared repository instance."""
+    repository = repo or InMemoryMemoryRepository(initial_sources=default_sources())
+    temporal = TemporalEngine(repository)
+    simulator = DependencyImpactSimulator(repository)
+    ledger = EventLedger(repository)
+    kernel = TriageKernel(repository, temporal=temporal, simulator=simulator, ledger=ledger)
+    return MemoraXContainer(
+        repo=repository,
+        temporal=temporal,
+        simulator=simulator,
+        ledger=ledger,
+        kernel=kernel,
+    )
+
+
+def get_container(request: Request) -> MemoraXContainer:
+    """FastAPI dependency returning the app-scoped MemoraXContainer."""
+    return request.app.state.container
+
+
+def get_repository(request: Request) -> MemoryRepository:
+    return get_container(request).repo
+
+
+def get_triage_kernel(request: Request) -> TriageKernel:
+    return get_container(request).kernel
+
+
+def get_temporal_engine(request: Request) -> TemporalEngine:
+    return get_container(request).temporal
+
+
+def get_impact_simulator(request: Request) -> DependencyImpactSimulator:
+    return get_container(request).simulator
+
+
+def get_event_ledger(request: Request) -> EventLedger:
+    return get_container(request).ledger
+
