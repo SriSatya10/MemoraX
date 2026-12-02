@@ -1,6 +1,6 @@
 """Unit tests for MemoraX Pydantic domain schemas."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -12,9 +12,12 @@ from app.models.schemas import (
     EdgeRecord,
     EventType,
     EvidenceInput,
+    EvidenceRecord,
     EvidenceType,
     ExtractedClaim,
     INFINITY_TS,
+    ImpactClassification,
+    ImpactedNode,
     IngestClaimRequest,
     IngestionDecision,
     IntegrityState,
@@ -24,6 +27,7 @@ from app.models.schemas import (
     QuerySnapshotRecord,
     RelationType,
     RollbackRequest,
+    RollbackResponse,
     ScopeMode,
 )
 
@@ -34,6 +38,13 @@ def test_exact_architectural_enums() -> None:
     assert [i.value for i in IntegrityState] == ["VALID", "NEEDS_RECHECK", "INVALIDATED"]
     assert [c.value for c in ContextRelation] == ["DISJOINT", "OVERLAPPING", "UNKNOWN"]
     assert [r.value for r in RelationType] == ["DEPENDS_ON", "DERIVED_FROM", "VALIDATES"]
+    assert [ic.value for ic in ImpactClassification] == [
+        "DIRECT",
+        "TRANSITIVE",
+        "CONTEXT_CONFLICT",
+        "TEMPORAL_CONFLICT",
+        "NEEDS_REVIEW",
+    ]
     assert "EVENT_REVERTED" in [e.value for e in EventType]
 
 
@@ -123,6 +134,107 @@ def test_governance_bitemporal_and_edge_contracts() -> None:
 
     rollback_req = RollbackRequest(event_id=evt.event_id, operator_note="False alert")
     assert rollback_req.event_id == evt.event_id
+
+    # Safety refinement: RollbackResponse.success defaults to False
+    rollback_resp = RollbackResponse(reverted_event_id=evt.event_id)
+    assert rollback_resp.success is False
+
+    # Unbounded None intervals & EvidenceRecord validation
+    mem_unbounded = MemoryRecord(
+        memory_id=uuid4(),
+        lineage_id=lin_up,
+        branch_group_id=uuid4(),
+        subject="Auth",
+        predicate="signing_alg",
+        object_value="RS256",
+        raw_statement="Auth uses RS256.",
+        context_json={"env": ["prod"]},
+        scope_mode=ScopeMode.EXPLICIT,
+        criticality="HIGH",
+        status=MemoryStatus.ACTIVE,
+        integrity_state=IntegrityState.VALID,
+        confidence=0.9,
+        valid_from=now,
+        valid_to=None,
+        tx_from=now,
+        tx_to=None,
+    )
+    assert mem_unbounded.valid_to is None
+    assert mem_unbounded.tx_to is None
+
+    ev_rec = EvidenceRecord(
+        evidence_id=uuid4(),
+        lineage_id=lin_up,
+        memory_id=mem_unbounded.memory_id,
+        source_name="official_rfc",
+        origin_ref="rfc-104",
+        correlation_group_id="rfc-104",
+        evidence_type=EvidenceType.SIGNED_SPEC,
+        raw_text="Auth uses RS256.",
+        claim_fingerprint="abc123",
+        item_confidence=0.9,
+        is_independent=True,
+        ingested_at=now,
+    )
+    assert ev_rec.is_independent is True
+
+    impacted = ImpactedNode(
+        lineage_id=lin_dep,
+        memory_id=uuid4(),
+        subject="PartnerWebhook",
+        predicate="verify_mode",
+        object_value="JWKS",
+        hop_distance=1,
+        relation_type="DEPENDS_ON",
+        predicted_integrity=IntegrityState.NEEDS_RECHECK,
+        impact_type=ImpactClassification.DIRECT,
+        impact_flags=[ImpactClassification.DIRECT, ImpactClassification.NEEDS_REVIEW],
+        reason="Upstream auth_mode changed",
+    )
+    assert impacted.impact_type == ImpactClassification.DIRECT
+
+    # Reject naive datetimes
+    naive_dt = datetime(2026, 12, 2, 10, 0)
+    with pytest.raises(ValidationError):
+        MemoryRecord(
+            memory_id=uuid4(),
+            lineage_id=lin_up,
+            branch_group_id=uuid4(),
+            subject="Auth",
+            predicate="signing_alg",
+            object_value="RS256",
+            raw_statement="Naive datetime rejected.",
+            context_json={"env": ["prod"]},
+            scope_mode=ScopeMode.EXPLICIT,
+            criticality="NORMAL",
+            status=MemoryStatus.ACTIVE,
+            integrity_state=IntegrityState.VALID,
+            confidence=0.9,
+            valid_from=naive_dt,
+            tx_from=now,
+        )
+
+    # Normalize non-UTC timezone-aware datetimes to UTC
+    ist_dt = datetime(2026, 12, 2, 15, 30, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    mem_ist = MemoryRecord(
+        memory_id=uuid4(),
+        lineage_id=lin_up,
+        branch_group_id=uuid4(),
+        subject="Auth",
+        predicate="signing_alg",
+        object_value="RS256",
+        raw_statement="IST converted to UTC.",
+        context_json={"env": ["prod"]},
+        scope_mode=ScopeMode.EXPLICIT,
+        criticality="NORMAL",
+        status=MemoryStatus.ACTIVE,
+        integrity_state=IntegrityState.VALID,
+        confidence=0.9,
+        valid_from=ist_dt,
+        tx_from=ist_dt,
+    )
+    assert mem_ist.valid_from.tzinfo == timezone.utc
+    assert mem_ist.valid_from.hour == 10
 
     snap = QuerySnapshotRecord(
         snapshot_id=uuid4(),

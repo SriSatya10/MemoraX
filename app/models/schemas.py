@@ -15,7 +15,15 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 
+# Optional compatibility constant for external callers; internal logic prefers None for unbounded intervals.
 INFINITY_TS = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+
+def ensure_utc(dt: datetime) -> datetime:
+    """Validate that a datetime is timezone-aware and normalize it to UTC."""
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        raise ValueError("Datetime values in MemoraX must be timezone-aware UTC timestamps.")
+    return dt.astimezone(timezone.utc)
 
 
 class IngestionDecision(str, Enum):
@@ -100,6 +108,10 @@ class ExtractedClaim(BaseModel):
 
     @model_validator(mode="after")
     def validate_valid_interval(self) -> "ExtractedClaim":
+        if self.valid_from is not None:
+            self.valid_from = ensure_utc(self.valid_from)
+        if self.valid_to is not None:
+            self.valid_to = ensure_utc(self.valid_to)
         if self.valid_from and self.valid_to and self.valid_from >= self.valid_to:
             raise ValueError("valid_from must be strictly earlier than valid_to for [start, end) intervals.")
         return self
@@ -157,6 +169,22 @@ class IngestClaimRequest(BaseModel):
     dry_run: bool = True
     confirm_high_impact: bool = False
 
+    @model_validator(mode="after")
+    def validate_utc(self) -> "IngestClaimRequest":
+        if self.observed_at is not None:
+            self.observed_at = ensure_utc(self.observed_at)
+        return self
+
+
+class ImpactClassification(str, Enum):
+    """Granular downstream impact categories produced by the simulator."""
+
+    DIRECT = "DIRECT"
+    TRANSITIVE = "TRANSITIVE"
+    CONTEXT_CONFLICT = "CONTEXT_CONFLICT"
+    TEMPORAL_CONFLICT = "TEMPORAL_CONFLICT"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+
 
 class ImpactedNode(BaseModel):
     """Downstream dependent node affected by an upstream mutation."""
@@ -169,15 +197,19 @@ class ImpactedNode(BaseModel):
     hop_distance: int
     relation_type: str
     predicted_integrity: IntegrityState
+    impact_type: ImpactClassification = ImpactClassification.DIRECT
+    impact_flags: list[ImpactClassification] = Field(default_factory=list)
+    reason: str = ""
 
 
 class ImpactReport(BaseModel):
-    """Pre-commit blast radius report."""
+    """Read-only pre-commit blast radius report."""
 
     risk_level: Literal["NONE", "LOW", "HIGH"]
     requires_confirmation: bool
     cycle_detected: bool = False
     impacted_memories: list[ImpactedNode] = Field(default_factory=list)
+    unaffected_lineages: list[UUID] = Field(default_factory=list)
     stale_query_ids: list[UUID] = Field(default_factory=list)
 
 
@@ -193,8 +225,31 @@ class TriageExplanation(BaseModel):
     bitemporal_action: str
 
 
+class EvidenceRecord(BaseModel):
+    """Persisted provenance record attached to a logical memory lineage."""
+
+    evidence_id: UUID
+    lineage_id: UUID
+    memory_id: Optional[UUID] = None
+    source_name: str = Field(min_length=1)
+    author_id: Optional[str] = None
+    origin_ref: str = Field(min_length=1)
+    correlation_group_id: str = Field(min_length=1)
+    evidence_type: EvidenceType
+    raw_text: str = Field(min_length=1)
+    claim_fingerprint: str = Field(min_length=1)
+    item_confidence: float = Field(ge=0.0, le=1.0)
+    is_independent: bool = True
+    ingested_at: datetime
+
+    @model_validator(mode="after")
+    def validate_utc(self) -> "EvidenceRecord":
+        self.ingested_at = ensure_utc(self.ingested_at)
+        return self
+
+
 class MemoryRecord(BaseModel):
-    """Persisted bitemporal memory slice."""
+    """Persisted bitemporal memory slice using half-open [start, end) intervals (None = unbounded)."""
 
     memory_id: UUID
     lineage_id: UUID
@@ -208,12 +263,27 @@ class MemoryRecord(BaseModel):
     criticality: Literal["NORMAL", "HIGH"]
     status: MemoryStatus
     integrity_state: IntegrityState
-    confidence: float
+    confidence: float = Field(ge=0.0, le=1.0)
     rejection_reason: Optional[str] = None
     valid_from: datetime
-    valid_to: datetime
+    valid_to: Optional[datetime] = None
     tx_from: datetime
-    tx_to: datetime
+    tx_to: Optional[datetime] = None
+    created_event_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def validate_bitemporal_intervals(self) -> "MemoryRecord":
+        self.valid_from = ensure_utc(self.valid_from)
+        self.tx_from = ensure_utc(self.tx_from)
+        if self.valid_to is not None:
+            self.valid_to = ensure_utc(self.valid_to)
+            if self.valid_from >= self.valid_to:
+                raise ValueError("valid_from must be strictly earlier than valid_to.")
+        if self.tx_to is not None:
+            self.tx_to = ensure_utc(self.tx_to)
+            if self.tx_from >= self.tx_to:
+                raise ValueError("tx_from must be strictly earlier than tx_to.")
+        return self
 
 
 class EventType(str, Enum):
@@ -261,6 +331,11 @@ class MemoryEventRecord(BaseModel):
     after_state: Optional[dict] = None
     created_at: datetime
 
+    @model_validator(mode="after")
+    def validate_utc(self) -> "MemoryEventRecord":
+        self.created_at = ensure_utc(self.created_at)
+        return self
+
 
 class QuerySnapshotRecord(BaseModel):
     """Cached query snapshot linked to cited lineages for stale-answer detection."""
@@ -272,6 +347,11 @@ class QuerySnapshotRecord(BaseModel):
     integrity_state: Literal["VALID", "STALE_ANSWER"] = "VALID"
     created_at: datetime
 
+    @model_validator(mode="after")
+    def validate_utc(self) -> "QuerySnapshotRecord":
+        self.created_at = ensure_utc(self.created_at)
+        return self
+
 
 class BitemporalQueryRequest(BaseModel):
     """Dual-axis time-travel query across World Time and Knowledge Time."""
@@ -282,6 +362,12 @@ class BitemporalQueryRequest(BaseModel):
     knowledge_time: datetime
     context_filter: Optional[dict[str, list[str]]] = None
 
+    @model_validator(mode="after")
+    def validate_utc(self) -> "BitemporalQueryRequest":
+        self.world_time = ensure_utc(self.world_time)
+        self.knowledge_time = ensure_utc(self.knowledge_time)
+        return self
+
 
 class KnowledgeLagDiff(BaseModel):
     """Difference between what the system believed at T and what it knows now about T."""
@@ -291,7 +377,9 @@ class KnowledgeLagDiff(BaseModel):
     predicate: str
     believed_then_value: Optional[str] = None
     known_now_value: Optional[str] = None
+    became_true_at: Optional[datetime] = None
     corrected_at_tx: Optional[datetime] = None
+    explanation: str = ""
 
 
 class BitemporalQueryResponse(BaseModel):
@@ -309,15 +397,27 @@ class RollbackRequest(BaseModel):
     event_id: UUID
     operator_note: str = Field(min_length=1)
     tx_time: Optional[datetime] = None
+    dry_run: bool = False
+    confirm_high_impact: bool = False
+
+    @model_validator(mode="after")
+    def validate_utc(self) -> "RollbackRequest":
+        if self.tx_time is not None:
+            self.tx_time = ensure_utc(self.tx_time)
+        return self
 
 
 class RollbackResponse(BaseModel):
     """Result of a compensating rollback without erasing historical records."""
 
+    success: bool = False
     reverted_event_id: UUID
-    compensating_event_id: UUID
+    compensating_event_id: Optional[UUID] = None
     restored_memory_id: Optional[UUID] = None
     healed_lineages: list[UUID] = Field(default_factory=list)
+    affected_recheck_lineages: list[UUID] = Field(default_factory=list)
+    rejected_reason: Optional[str] = None
+    impact_report: Optional[ImpactReport] = None
 
 
 class IngestResponse(BaseModel):
