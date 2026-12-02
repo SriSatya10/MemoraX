@@ -23,13 +23,18 @@ def test_disjoint_sibling_leaves_in_hierarchy() -> None:
     assert res.relation == ContextRelation.DISJOINT
 
 
-def test_hierarchical_ancestor_descendant_overlap() -> None:
-    c1 = normalize_envelope({"env": ["prod"]}, ScopeMode.EXPLICIT)
-    c2 = normalize_envelope({"env": ["prod-eu"]}, ScopeMode.EXPLICIT)
+def test_hierarchical_ancestor_descendant_overlap_single_and_multi_hop() -> None:
+    c_prod = normalize_envelope({"env": ["prod"]}, ScopeMode.EXPLICIT)
+    c_eu = normalize_envelope({"env": ["prod-eu"]}, ScopeMode.EXPLICIT)
+    c_all = normalize_envelope({"env": ["all_envs"]}, ScopeMode.EXPLICIT)
 
-    res = classify_context(c1, c2)
-    assert res.relation == ContextRelation.OVERLAPPING
-    assert res.sub_relation == "HIERARCHICAL_OVERLAP"
+    res1 = classify_context(c_prod, c_eu)
+    assert res1.relation == ContextRelation.OVERLAPPING
+    assert res1.sub_relation == "HIERARCHICAL_OVERLAP"
+
+    res2 = classify_context(c_all, c_eu)
+    assert res2.relation == ContextRelation.OVERLAPPING
+    assert res2.sub_relation == "HIERARCHICAL_OVERLAP"
 
 
 def test_multi_value_partial_overlap_and_disjoint() -> None:
@@ -43,6 +48,14 @@ def test_multi_value_partial_overlap_and_disjoint() -> None:
 
     disjoint_res = classify_context(c1, c3)
     assert disjoint_res.relation == ContextRelation.DISJOINT
+
+
+def test_multi_dimensional_one_overlapping_one_disjoint_is_disjoint() -> None:
+    c1 = normalize_envelope({"env": ["prod", "staging"], "region": ["eu-west"]}, ScopeMode.EXPLICIT)
+    c2 = normalize_envelope({"env": ["staging"], "region": ["us-east"]}, ScopeMode.EXPLICIT)
+
+    res = classify_context(c1, c2)
+    assert res.relation == ContextRelation.DISJOINT
 
 
 def test_missing_context_is_unknown_never_disjoint() -> None:
@@ -61,6 +74,14 @@ def test_orthogonal_missing_keys_are_unknown() -> None:
     assert res.relation == ContextRelation.UNKNOWN
 
 
+def test_partial_overlap_plus_missing_key_is_unknown() -> None:
+    c1 = normalize_envelope({"env": ["prod"], "region": ["eu-west"]}, ScopeMode.EXPLICIT)
+    c2 = normalize_envelope({"env": ["prod"]}, ScopeMode.EXPLICIT)
+
+    res = classify_context(c1, c2)
+    assert res.relation == ContextRelation.UNKNOWN
+
+
 def test_disjoint_shared_key_wins_even_if_another_key_missing() -> None:
     c1 = normalize_envelope({"env": ["prod"], "region": ["eu-west"]}, ScopeMode.EXPLICIT)
     c2 = normalize_envelope({"env": ["staging"]}, ScopeMode.EXPLICIT)
@@ -71,11 +92,16 @@ def test_disjoint_shared_key_wins_even_if_another_key_missing() -> None:
 
 def test_explicit_global_wildcard_vs_specific_scope() -> None:
     c_global = normalize_envelope({}, ScopeMode.GLOBAL_WILDCARD)
-    c_specific = normalize_envelope({"env": ["staging"]}, ScopeMode.EXPLICIT)
+    c_star = normalize_envelope({"env": ["*"]}, ScopeMode.UNSPECIFIED)
+    c_specific = normalize_envelope({"env": ["staging"], "region": ["eu-west"]}, ScopeMode.EXPLICIT)
 
-    res = classify_context(c_global, c_specific)
-    assert res.relation == ContextRelation.OVERLAPPING
-    assert res.sub_relation == "GLOBAL_VS_SPECIFIC"
+    res1 = classify_context(c_global, c_specific)
+    assert res1.relation == ContextRelation.OVERLAPPING
+    assert res1.sub_relation == "GLOBAL_VS_SPECIFIC"
+
+    res2 = classify_context(c_star, c_specific)
+    assert res2.relation == ContextRelation.OVERLAPPING
+    assert res2.sub_relation == "GLOBAL_VS_SPECIFIC"
 
 
 def test_both_unspecified_is_unknown() -> None:
@@ -84,4 +110,3 @@ def test_both_unspecified_is_unknown() -> None:
 
     res = classify_context(c1, c2)
     assert res.relation == ContextRelation.UNKNOWN
-

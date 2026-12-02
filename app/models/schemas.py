@@ -216,6 +216,110 @@ class MemoryRecord(BaseModel):
     tx_to: datetime
 
 
+class EventType(str, Enum):
+    """Append-only event sourcing log types."""
+
+    MEMORY_CREATED = "MEMORY_CREATED"
+    MEMORY_UPDATED = "MEMORY_UPDATED"
+    BRANCH_COEXISTED = "BRANCH_COEXISTED"
+    CLAIM_QUARANTINED = "CLAIM_QUARANTINED"
+    EVENT_REVERTED = "EVENT_REVERTED"
+    QUARANTINE_PROMOTED = "QUARANTINE_PROMOTED"
+
+
+class RelationType(str, Enum):
+    """Dependency graph edge types (dependent -> dependency)."""
+
+    DEPENDS_ON = "DEPENDS_ON"
+    DERIVED_FROM = "DERIVED_FROM"
+    VALIDATES = "VALIDATES"
+
+
+class EdgeRecord(BaseModel):
+    """Directed dependency edge pointing from dependent lineage to dependency lineage."""
+
+    edge_id: Optional[UUID] = None
+    from_lineage_id: UUID
+    to_lineage_id: UUID
+    relation_type: RelationType = RelationType.DEPENDS_ON
+    active: bool = True
+
+
+class MemoryEventRecord(BaseModel):
+    """Immutable audit log entry supporting compensating rollback."""
+
+    event_id: UUID
+    seq_no: Optional[int] = None
+    decision: Optional[IngestionDecision] = None
+    event_type: EventType
+    primary_lineage_id: UUID
+    target_event_id: Optional[UUID] = None
+    is_reverted: bool = False
+    explanation: dict
+    impact_snapshot: list[dict] = Field(default_factory=list)
+    before_state: Optional[dict] = None
+    after_state: Optional[dict] = None
+    created_at: datetime
+
+
+class QuerySnapshotRecord(BaseModel):
+    """Cached query snapshot linked to cited lineages for stale-answer detection."""
+
+    snapshot_id: UUID
+    question: str
+    answer_summary: str
+    cited_lineages: list[UUID]
+    integrity_state: Literal["VALID", "STALE_ANSWER"] = "VALID"
+    created_at: datetime
+
+
+class BitemporalQueryRequest(BaseModel):
+    """Dual-axis time-travel query across World Time and Knowledge Time."""
+
+    subject: Optional[str] = None
+    predicate: Optional[str] = None
+    world_time: datetime
+    knowledge_time: datetime
+    context_filter: Optional[dict[str, list[str]]] = None
+
+
+class KnowledgeLagDiff(BaseModel):
+    """Difference between what the system believed at T and what it knows now about T."""
+
+    lineage_id: UUID
+    subject: str
+    predicate: str
+    believed_then_value: Optional[str] = None
+    known_now_value: Optional[str] = None
+    corrected_at_tx: Optional[datetime] = None
+
+
+class BitemporalQueryResponse(BaseModel):
+    """Time-travel query result plus retroactive Knowledge Lag diffs."""
+
+    world_time: datetime
+    knowledge_time: datetime
+    memories: list[MemoryRecord] = Field(default_factory=list)
+    knowledge_lag_diffs: list[KnowledgeLagDiff] = Field(default_factory=list)
+
+
+class RollbackRequest(BaseModel):
+    """Operator request to execute a compensating rollback event."""
+
+    event_id: UUID
+    operator_note: str = Field(min_length=1)
+    tx_time: Optional[datetime] = None
+
+
+class RollbackResponse(BaseModel):
+    """Result of a compensating rollback without erasing historical records."""
+
+    reverted_event_id: UUID
+    compensating_event_id: UUID
+    restored_memory_id: Optional[UUID] = None
+    healed_lineages: list[UUID] = Field(default_factory=list)
+
+
 class IngestResponse(BaseModel):
     """Complete output of dry-run or committed ingestion."""
 

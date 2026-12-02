@@ -78,6 +78,74 @@ def test_forwarded_copies_flagged_as_correlated_and_not_independent() -> None:
     assert combined == 0.30
 
 
+def test_exact_origin_ref_and_same_author_duplicate_detection() -> None:
+    fp = compute_claim_fingerprint("Auth", "token_ttl", "15m", {"env": ["prod"]})
+    existing = ExistingEvidenceView(
+        claim_fingerprint=fp,
+        origin_ref="msg-500",
+        correlation_group_id="grp-a",
+        author_id="eng_charlie",
+        item_confidence=0.68,
+        is_independent=True,
+    )
+
+    same_origin = EvidenceInput(
+        source_name="senior_engineer",
+        author_id="eng_dana",
+        origin_ref="msg-500",
+        correlation_group_id="grp-b",
+        evidence_type=EvidenceType.DIRECT_ASSERTION,
+        raw_text="TTL is 15m",
+    )
+    is_corr_origin, _ = detect_correlated_evidence(same_origin, fp, [existing])
+    assert is_corr_origin is True
+
+    same_author = EvidenceInput(
+        source_name="senior_engineer",
+        author_id="eng_charlie",
+        origin_ref="msg-501",
+        correlation_group_id="grp-c",
+        evidence_type=EvidenceType.DIRECT_ASSERTION,
+        raw_text="Repeating TTL is 15m",
+    )
+    is_corr_author, _ = detect_correlated_evidence(same_author, fp, [existing])
+    assert is_corr_author is True
+
+
+def test_distinct_claims_from_same_document_are_not_false_duplicates() -> None:
+    fp1 = compute_claim_fingerprint("Auth", "signing_alg", "RS256", {"env": ["prod"]})
+    fp2 = compute_claim_fingerprint("Auth", "token_ttl", "15m", {"env": ["prod"]})
+
+    rec1 = ExistingEvidenceView(
+        claim_fingerprint=fp1,
+        origin_ref="rfc-104",
+        correlation_group_id="rfc-104",
+        author_id="arch_lead",
+        item_confidence=0.90,
+        is_independent=True,
+    )
+    claim2_ev = EvidenceInput(
+        source_name="official_rfc",
+        author_id="arch_lead",
+        origin_ref="rfc-104",
+        correlation_group_id="rfc-104",
+        evidence_type=EvidenceType.SIGNED_SPEC,
+        raw_text="TTL is 15m",
+    )
+
+    is_corr, _ = detect_correlated_evidence(claim2_ev, fp2, [rec1])
+    assert is_corr is False
+
+
+def test_optional_noisy_or_combines_genuinely_independent_groups() -> None:
+    fp = compute_claim_fingerprint("RateLimit", "rpm", "500", {"env": ["prod"]})
+    r1 = ExistingEvidenceView(fp, "obs-1", "src-1", "a1", 0.60, is_independent=True)
+    r2 = ExistingEvidenceView(fp, "obs-2", "src-2", "a2", 0.70, is_independent=True)
+
+    # 1 - (1 - 0.60) * (1 - 0.70) = 1 - 0.12 = 0.88
+    assert compute_optional_noisy_or([r1, r2]) == 0.88
+
+
 def test_low_trust_rumor_rejected_against_active_fact() -> None:
     fp = compute_claim_fingerprint("Auth", "signing_alg", "Opaque", {"env": ["prod"]})
     slack = _slack_source()
@@ -101,7 +169,7 @@ def test_low_trust_rumor_rejected_against_active_fact() -> None:
     assert assessment.is_illustrative_prior is True
 
 
-def test_high_impact_claim_blocks_unverified_assertion() -> None:
+def test_high_impact_claim_blocks_unverified_and_insufficient_evidence() -> None:
     fp = compute_claim_fingerprint("Auth", "signing_alg", "HS256", {"env": ["prod"]})
     senior_eng = SourceConfig(
         name="senior_engineer",
@@ -117,15 +185,37 @@ def test_high_impact_claim_blocks_unverified_assertion() -> None:
         raw_text="Switch prod Auth to HS256.",
     )
 
-    assessment = assess_incoming_trust(
+    unverified = assess_incoming_trust(
         source=senior_eng,
         evidence=assertion,
         claim_fingerprint=fp,
         conflicting_active_confidence=0.75,
         is_high_impact=True,
     )
-    assert assessment.passes_gate is False
-    assert assessment.rejection_reason == "HIGH_IMPACT_REQUIRES_VERIFIED_EVIDENCE"
+    assert unverified.passes_gate is False
+    assert unverified.rejection_reason == "HIGH_IMPACT_REQUIRES_VERIFIED_EVIDENCE"
+
+    weak_log_source = SourceConfig(
+        name="staging_log",
+        source_type="system_telemetry",
+        reliability_prior=0.65,
+        is_illustrative_prior=True,
+    )
+    weak_log = EvidenceInput(
+        source_name="staging_log",
+        origin_ref="log-12",
+        evidence_type=EvidenceType.DIRECT_LOG,
+        raw_text="Auth changed to HS256",
+    )
+    insufficient = assess_incoming_trust(
+        source=weak_log_source,
+        evidence=weak_log,
+        claim_fingerprint=fp,
+        conflicting_active_confidence=0.90,
+        is_high_impact=True,
+    )
+    assert insufficient.passes_gate is False
+    assert insufficient.rejection_reason == "HIGH_IMPACT_INSUFFICIENT_VERIFICATION"
 
 
 def test_high_authority_signed_audit_passes_high_impact_gate() -> None:
@@ -153,4 +243,3 @@ def test_high_authority_signed_audit_passes_high_impact_gate() -> None:
     )
     assert assessment.passes_gate is True
     assert assessment.rejection_reason is None
-

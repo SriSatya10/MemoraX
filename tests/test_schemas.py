@@ -1,15 +1,29 @@
 """Unit tests for MemoraX Pydantic domain schemas."""
 
 from datetime import datetime, timezone
+from uuid import uuid4
+
 import pytest
 from pydantic import ValidationError
 
 from app.models.schemas import (
+    BitemporalQueryRequest,
     ContextRelation,
+    EdgeRecord,
+    EventType,
+    EvidenceInput,
+    EvidenceType,
     ExtractedClaim,
+    INFINITY_TS,
+    IngestClaimRequest,
     IngestionDecision,
     IntegrityState,
+    MemoryEventRecord,
+    MemoryRecord,
     MemoryStatus,
+    QuerySnapshotRecord,
+    RelationType,
+    RollbackRequest,
     ScopeMode,
 )
 
@@ -19,6 +33,8 @@ def test_exact_architectural_enums() -> None:
     assert [s.value for s in MemoryStatus] == ["ACTIVE", "SUPERSEDED", "QUARANTINED", "REVERTED"]
     assert [i.value for i in IntegrityState] == ["VALID", "NEEDS_RECHECK", "INVALIDATED"]
     assert [c.value for c in ContextRelation] == ["DISJOINT", "OVERLAPPING", "UNKNOWN"]
+    assert [r.value for r in RelationType] == ["DEPENDS_ON", "DERIVED_FROM", "VALIDATES"]
+    assert "EVENT_REVERTED" in [e.value for e in EventType]
 
 
 def test_extracted_claim_half_open_interval_validation() -> None:
@@ -47,3 +63,88 @@ def test_extracted_claim_half_open_interval_validation() -> None:
             valid_to=t1,
         )
 
+    with pytest.raises(ValidationError):
+        ExtractedClaim(
+            subject="Auth",
+            predicate="signing_alg",
+            object_value="RS256",
+            raw_statement="Invalid reversed endpoints.",
+            valid_from=t2,
+            valid_to=t1,
+        )
+
+
+def test_governance_bitemporal_and_edge_contracts() -> None:
+    now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
+    lin_dep = uuid4()
+    lin_up = uuid4()
+
+    edge = EdgeRecord(
+        from_lineage_id=lin_dep,
+        to_lineage_id=lin_up,
+        relation_type=RelationType.DEPENDS_ON,
+    )
+    assert edge.from_lineage_id == lin_dep
+
+    mem = MemoryRecord(
+        memory_id=uuid4(),
+        lineage_id=lin_up,
+        branch_group_id=uuid4(),
+        subject="Auth",
+        predicate="signing_alg",
+        object_value="RS256",
+        raw_statement="Auth uses RS256 in prod.",
+        context_json={"env": ["prod"]},
+        scope_mode=ScopeMode.EXPLICIT,
+        criticality="HIGH",
+        status=MemoryStatus.ACTIVE,
+        integrity_state=IntegrityState.VALID,
+        confidence=0.9,
+        valid_from=now,
+        valid_to=INFINITY_TS,
+        tx_from=now,
+        tx_to=INFINITY_TS,
+    )
+    assert mem.status == MemoryStatus.ACTIVE
+    assert mem.integrity_state == IntegrityState.VALID
+
+    evt = MemoryEventRecord(
+        event_id=uuid4(),
+        decision=IngestionDecision.CREATE,
+        event_type=EventType.MEMORY_CREATED,
+        primary_lineage_id=lin_up,
+        explanation={"detail": "initial creation"},
+        created_at=now,
+    )
+    assert evt.is_reverted is False
+
+    query_req = BitemporalQueryRequest(world_time=now, knowledge_time=now)
+    assert query_req.world_time == now
+
+    rollback_req = RollbackRequest(event_id=evt.event_id, operator_note="False alert")
+    assert rollback_req.event_id == evt.event_id
+
+    snap = QuerySnapshotRecord(
+        snapshot_id=uuid4(),
+        question="What signing alg?",
+        answer_summary="RS256",
+        cited_lineages=[lin_up],
+        created_at=now,
+    )
+    assert snap.integrity_state == "VALID"
+
+    ingest_req = IngestClaimRequest(
+        claim=ExtractedClaim(
+            subject="Auth",
+            predicate="signing_alg",
+            object_value="RS256",
+            raw_statement="Auth uses RS256.",
+        ),
+        evidence=EvidenceInput(
+            source_name="official_rfc",
+            origin_ref="rfc-104",
+            evidence_type=EvidenceType.SIGNED_SPEC,
+            raw_text="RFC-104 spec",
+        ),
+    )
+    assert ingest_req.dry_run is True
