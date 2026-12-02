@@ -1,13 +1,28 @@
-"""Claim ingestion and read-only simulation routes."""
+"""Claim extraction, ingestion, and read-only simulation routes."""
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_triage_kernel
-from app.models.schemas import IngestClaimRequest, IngestResponse
+from app.api.dependencies import get_claim_extractor, get_triage_kernel
+from app.models.schemas import (
+    ClaimExtractionRequest,
+    ClaimExtractionResponse,
+    IngestClaimRequest,
+    IngestResponse,
+)
+from app.services.extractor import ClaimExtractor
 from app.services.triage_kernel import TriageKernel
 
 
 router = APIRouter(prefix="/claims", tags=["claims"])
+
+
+@router.post("/extract", response_model=ClaimExtractionResponse)
+def extract_claims(
+    request: ClaimExtractionRequest,
+    extractor: ClaimExtractor = Depends(get_claim_extractor),
+) -> ClaimExtractionResponse:
+    """Extract validated structured claim candidates without committing to memory."""
+    return extractor.extract(request)
 
 
 @router.post("/ingest", response_model=IngestResponse)

@@ -2,6 +2,9 @@
 psycopg[binary]>=3.2.0
 psycopg-pool>=3.2.0
 
+# P1 Structured Extraction
+google-genai>=1.0.0
+
 # Already present in base Python 3.11 environment (declared for reproducibility)
 fastapi>=0.115.0
 uvicorn>=0.30.0

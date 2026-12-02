@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.models.schemas import SourceConfig
 from app.repositories import InMemoryMemoryRepository, MemoryRepository, PostgresMemoryRepository
 from app.services.event_ledger import EventLedger
+from app.services.extractor import ClaimExtractor, GeminiClaimExtractor
 from app.services.impact_simulator import DependencyImpactSimulator
 from app.services.quarantine_service import QuarantineService
 from app.services.temporal_engine import TemporalEngine
@@ -42,9 +43,13 @@ class MemoraXContainer:
     ledger: EventLedger
     kernel: TriageKernel
     quarantine: QuarantineService
+    extractor: ClaimExtractor
 
 
-def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer:
+def build_container(
+    repo: Optional[MemoryRepository] = None,
+    extractor: Optional[ClaimExtractor] = None,
+) -> MemoraXContainer:
     """Construct a wired MemoraXContainer over the configured repository backend."""
     if repo is not None:
         repository: MemoryRepository = repo
@@ -60,6 +65,7 @@ def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer
     ledger = EventLedger(repository)
     kernel = TriageKernel(repository, temporal=temporal, simulator=simulator, ledger=ledger)
     quarantine = QuarantineService(repository, kernel=kernel, ledger=ledger)
+    claim_extractor: ClaimExtractor = extractor or GeminiClaimExtractor()
     return MemoraXContainer(
         repo=repository,
         temporal=temporal,
@@ -67,6 +73,7 @@ def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer
         ledger=ledger,
         kernel=kernel,
         quarantine=quarantine,
+        extractor=claim_extractor,
     )
 
 
@@ -97,4 +104,8 @@ def get_event_ledger(request: Request) -> EventLedger:
 
 def get_quarantine_service(request: Request) -> QuarantineService:
     return get_container(request).quarantine
+
+
+def get_claim_extractor(request: Request) -> ClaimExtractor:
+    return get_container(request).extractor
 

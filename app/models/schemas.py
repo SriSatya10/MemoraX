@@ -482,3 +482,43 @@ class QuarantineReviewResponse(BaseModel):
     promoted_ingest_result: Optional[IngestResponse] = None
     rejected_reason: Optional[str] = None
 
+
+class ClaimExtractionRequest(BaseModel):
+    """Natural-language text submission for structured claim extraction (read-only)."""
+
+    raw_text: str = Field(min_length=1)
+    source_hint: Optional[str] = None
+    context_hint: Optional[dict[str, list[str]]] = None
+    reference_time: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def validate_utc(self) -> "ClaimExtractionRequest":
+        if self.reference_time is not None:
+            self.reference_time = ensure_utc(self.reference_time)
+        return self
+
+
+class ExtractedClaimCandidate(BaseModel):
+    """Validated claim candidate produced by an extraction provider.
+
+    Note: extraction_confidence measures extraction certainty only; it must NEVER
+    be treated as source reliability, factual truth, or ingestion trust.
+    """
+
+    claim: ExtractedClaim
+    source_attribution: Optional[str] = None
+    evidence_span: str = Field(min_length=1)
+    extraction_confidence: float = Field(ge=0.0, le=1.0)
+    uncertainty_notes: list[str] = Field(default_factory=list)
+    ambiguity_warnings: list[str] = Field(default_factory=list)
+
+
+class ClaimExtractionResponse(BaseModel):
+    """Structured extraction result; extraction never commits memories automatically."""
+
+    candidates: list[ExtractedClaimCandidate] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    model_used: str
+    input_length: int
+    committed: Literal[False] = False
+

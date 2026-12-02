@@ -10,6 +10,14 @@ from app.api.dependencies import build_container
 from app.api.routes import claims, events, health, memories, quarantine
 from app.repositories.base import MemoryRepository, RepositoryError
 from app.services.event_ledger import EventLedgerError
+from app.services.extractor import (
+    ClaimExtractor,
+    ExtractionConfigurationError,
+    ExtractionError,
+    ExtractionMalformedOutputError,
+    ExtractionRateLimitError,
+    ExtractionTimeoutError,
+)
 from app.services.impact_simulator import CycleDetectedError, ImpactSimulatorError
 from app.services.quarantine_service import (
     QuarantineAlreadyReviewedError,
@@ -20,7 +28,10 @@ from app.services.temporal_engine import TemporalConflictError, TemporalValidati
 from app.services.triage_kernel import TriageError, UnknownSourceError
 
 
-def create_app(repo: Optional[MemoryRepository] = None) -> FastAPI:
+def create_app(
+    repo: Optional[MemoryRepository] = None,
+    extractor: Optional[ClaimExtractor] = None,
+) -> FastAPI:
     """Create and configure a FastAPI application backed by MemoraX services."""
     application = FastAPI(
         title="MemoraX Governance API",
@@ -28,7 +39,7 @@ def create_app(repo: Optional[MemoryRepository] = None) -> FastAPI:
         description="Auditable bitemporal memory evolution, impact simulation, and governance API.",
     )
 
-    application.state.container = build_container(repo=repo)
+    application.state.container = build_container(repo=repo, extractor=extractor)
 
     application.add_middleware(
         CORSMiddleware,
@@ -72,6 +83,23 @@ def create_app(repo: Optional[MemoryRepository] = None) -> FastAPI:
     @application.exception_handler(QuarantineError)
     async def handle_quarantine_error(_: Request, exc: QuarantineError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @application.exception_handler(ExtractionConfigurationError)
+    async def handle_extraction_config(_: Request, exc: ExtractionConfigurationError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @application.exception_handler(ExtractionTimeoutError)
+    async def handle_extraction_timeout(_: Request, exc: ExtractionTimeoutError) -> JSONResponse:
+        return JSONResponse(status_code=504, content={"detail": str(exc)})
+
+    @application.exception_handler(ExtractionRateLimitError)
+    async def handle_extraction_rate_limit(_: Request, exc: ExtractionRateLimitError) -> JSONResponse:
+        return JSONResponse(status_code=429, content={"detail": str(exc)})
+
+    @application.exception_handler(ExtractionMalformedOutputError)
+    @application.exception_handler(ExtractionError)
+    async def handle_extraction_error(_: Request, exc: ExtractionError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     application.include_router(health.router)
     application.include_router(claims.router)
