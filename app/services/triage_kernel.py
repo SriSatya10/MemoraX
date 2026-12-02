@@ -37,6 +37,7 @@ from app.models.schemas import (
 )
 from app.repositories.base import MemoryRepository
 from app.services.context_engine import classify_context, normalize_envelope
+from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
 from app.services.temporal_engine import TemporalEngine, intervals_overlap
 from app.services.trust_engine import (
@@ -81,12 +82,14 @@ class TriageKernel:
         repo: MemoryRepository,
         temporal: Optional[TemporalEngine] = None,
         simulator: Optional[DependencyImpactSimulator] = None,
+        ledger: Optional[EventLedger] = None,
         taxonomy: Optional[dict] = None,
     ) -> None:
         self._repo = repo
         self._taxonomy = taxonomy
         self._temporal = temporal or TemporalEngine(repo, taxonomy=taxonomy)
         self._simulator = simulator or DependencyImpactSimulator(repo, taxonomy=taxonomy)
+        self._ledger = ledger or EventLedger(repo)
 
     def _to_evidence_views(self, records: list[EvidenceRecord]) -> list[ExistingEvidenceView]:
         return [
@@ -255,7 +258,7 @@ class TriageKernel:
         with self._repo.transaction():
             self._repo.create_memory(q_record)
             self._repo.add_evidence(ev_record)
-            self._repo.append_event(
+            self._ledger.append_event(
                 MemoryEventRecord(
                     event_id=event_id,
                     decision=IngestionDecision.REJECT,
@@ -414,7 +417,7 @@ class TriageKernel:
                     )
                 )
                 self._wire_dependencies(lineage_id, req.claim, incoming_env)
-                self._repo.append_event(
+                self._ledger.append_event(
                     MemoryEventRecord(
                         event_id=event_id,
                         decision=IngestionDecision.CREATE,
@@ -611,7 +614,7 @@ class TriageKernel:
                     )
                 )
                 self._wire_dependencies(new_lineage_id, req.claim, incoming_env)
-                self._repo.append_event(
+                self._ledger.append_event(
                     MemoryEventRecord(
                         event_id=event_id,
                         decision=IngestionDecision.COEXIST,
@@ -729,7 +732,7 @@ class TriageKernel:
                     ingested_at=tx_now,
                 )
                 self._repo.add_evidence(ev)
-                self._repo.append_event(
+                self._ledger.append_event(
                     MemoryEventRecord(
                         event_id=event_id,
                         decision=IngestionDecision.UPDATE,
@@ -924,7 +927,7 @@ class TriageKernel:
             for snap_id in impact_report.stale_query_ids:
                 self._repo.update_query_snapshot_integrity(snap_id, "STALE_ANSWER")
 
-            self._repo.append_event(
+            self._ledger.append_event(
                 MemoryEventRecord(
                     event_id=event_id,
                     decision=IngestionDecision.UPDATE,

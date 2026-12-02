@@ -439,7 +439,9 @@ class TemporalEngine:
 
         matches: list[MemoryRecord] = []
         for mem in pool:
-            if mem.status not in (MemoryStatus.ACTIVE, MemoryStatus.SUPERSEDED):
+            if mem.status == MemoryStatus.QUARANTINED:
+                continue
+            if mem.status == MemoryStatus.REVERTED and (k_utc is None or mem.tx_to is None):
                 continue
             if not is_in_half_open(w_utc, mem.valid_from, mem.valid_to):
                 continue

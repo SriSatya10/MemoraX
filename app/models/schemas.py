@@ -402,6 +402,7 @@ class RollbackRequest(BaseModel):
 
     event_id: UUID
     operator_note: str = Field(min_length=1)
+    actor: str = Field(default="operator", min_length=1)
     tx_time: Optional[datetime] = None
     dry_run: bool = False
     confirm_high_impact: bool = False
