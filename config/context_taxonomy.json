@@ -1,0 +1,43 @@
+{
+  "key_aliases": {
+    "environment": "env",
+    "stage": "env",
+    "cluster": "region",
+    "geo": "region",
+    "service_name": "service",
+    "app": "service",
+    "tier": "user_tier",
+    "plan": "user_tier"
+  },
+  "value_aliases": {
+    "env": {
+      "production": "prod",
+      "prd": "prod",
+      "live": "prod",
+      "stage": "staging",
+      "stg": "staging",
+      "development": "dev",
+      "local": "dev",
+      "prod-europe": "prod-eu",
+      "eu-prod": "prod-eu",
+      "prod-america": "prod-us",
+      "us-prod": "prod-us"
+    },
+    "region": {
+      "europe-west": "eu-west",
+      "eu": "eu-west",
+      "us-east-1": "us-east"
+    }
+  },
+  "hierarchies": {
+    "env": {
+      "all_envs": ["prod", "staging", "dev"],
+      "prod": ["prod-eu", "prod-us"]
+    },
+    "region": {
+      "global_region": ["eu-west", "us-east"],
+      "eu-west": ["eu-west-1", "eu-west-2"]
+    }
+  }
+}
+

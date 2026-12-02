@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Environment & local secrets
+.env
+.env.local
+
+# Caches & logs
+.cache/
+*.log
+

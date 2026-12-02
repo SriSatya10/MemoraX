@@ -1,0 +1,15 @@
+# P0 Core Dependencies (installed into .venv alongside system-site-packages)
+psycopg[binary]>=3.2.0
+psycopg-pool>=3.2.0
+
+# Already present in base Python 3.11 environment (declared for reproducibility)
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+networkx>=3.3
+python-dotenv>=1.0.0
+pytest>=8.0.0
+httpx>=0.27.0
+streamlit>=1.40.0
+
