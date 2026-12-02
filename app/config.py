@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,7 +19,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    repository_backend: Literal["in_memory", "postgres"] = "in_memory"
     database_url: Optional[str] = None
+    db_pool_min_size: int = 1
+    db_pool_max_size: int = 10
     app_env: str = "development"
     log_level: str = "INFO"
     context_taxonomy_path: Path = BASE_DIR / "config" / "context_taxonomy.json"
@@ -30,4 +33,3 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached application settings."""
     return Settings()
-

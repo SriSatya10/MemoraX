@@ -10,8 +10,9 @@ from typing import Optional
 
 from fastapi import Request
 
+from app.config import get_settings
 from app.models.schemas import SourceConfig
-from app.repositories import InMemoryMemoryRepository, MemoryRepository
+from app.repositories import InMemoryMemoryRepository, MemoryRepository, PostgresMemoryRepository
 from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
 from app.services.quarantine_service import QuarantineService
@@ -44,8 +45,16 @@ class MemoraXContainer:
 
 
 def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer:
-    """Construct a wired MemoraXContainer over a shared repository instance."""
-    repository = repo or InMemoryMemoryRepository(initial_sources=default_sources())
+    """Construct a wired MemoraXContainer over the configured repository backend."""
+    if repo is not None:
+        repository: MemoryRepository = repo
+    else:
+        settings = get_settings()
+        if settings.repository_backend == "postgres":
+            repository = PostgresMemoryRepository(database_url=settings.database_url)
+        else:
+            repository = InMemoryMemoryRepository(initial_sources=default_sources())
+
     temporal = TemporalEngine(repository)
     simulator = DependencyImpactSimulator(repository)
     ledger = EventLedger(repository)
