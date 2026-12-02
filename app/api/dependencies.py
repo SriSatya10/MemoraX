@@ -14,6 +14,7 @@ from app.models.schemas import SourceConfig
 from app.repositories import InMemoryMemoryRepository, MemoryRepository
 from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
+from app.services.quarantine_service import QuarantineService
 from app.services.temporal_engine import TemporalEngine
 from app.services.triage_kernel import TriageKernel
 
@@ -39,6 +40,7 @@ class MemoraXContainer:
     simulator: DependencyImpactSimulator
     ledger: EventLedger
     kernel: TriageKernel
+    quarantine: QuarantineService
 
 
 def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer:
@@ -48,12 +50,14 @@ def build_container(repo: Optional[MemoryRepository] = None) -> MemoraXContainer
     simulator = DependencyImpactSimulator(repository)
     ledger = EventLedger(repository)
     kernel = TriageKernel(repository, temporal=temporal, simulator=simulator, ledger=ledger)
+    quarantine = QuarantineService(repository, kernel=kernel, ledger=ledger)
     return MemoraXContainer(
         repo=repository,
         temporal=temporal,
         simulator=simulator,
         ledger=ledger,
         kernel=kernel,
+        quarantine=quarantine,
     )
 
 
@@ -80,4 +84,8 @@ def get_impact_simulator(request: Request) -> DependencyImpactSimulator:
 
 def get_event_ledger(request: Request) -> EventLedger:
     return get_container(request).ledger
+
+
+def get_quarantine_service(request: Request) -> QuarantineService:
+    return get_container(request).quarantine
 

@@ -103,6 +103,14 @@ class MemoryRepository(Protocol):
         """Persist a provenance record linked to a logical lineage."""
         ...
 
+    def get_evidence(self, evidence_id: UUID) -> Optional[EvidenceRecord]:
+        """Retrieve a single evidence record by evidence_id, or None."""
+        ...
+
+    def list_quarantined_with_evidence(self) -> list[tuple[MemoryRecord, list[EvidenceRecord]]]:
+        """Return all QUARANTINED memory records paired with their associated evidence."""
+        ...
+
     def list_evidence_for_lineage(self, lineage_id: UUID) -> list[EvidenceRecord]:
         """Retrieve all evidence records attached to a logical memory lineage."""
         ...

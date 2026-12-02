@@ -299,6 +299,7 @@ class EventType(str, Enum):
     CLAIM_QUARANTINED = "CLAIM_QUARANTINED"
     EVENT_REVERTED = "EVENT_REVERTED"
     QUARANTINE_PROMOTED = "QUARANTINE_PROMOTED"
+    QUARANTINE_DISMISSED = "QUARANTINE_DISMISSED"
 
 
 class RelationType(str, Enum):
@@ -439,4 +440,45 @@ class IngestResponse(BaseModel):
     extracted_claim: ExtractedClaim
     explanation: TriageExplanation
     impact_report: ImpactReport
+
+
+class QuarantineReviewOutcome(str, Enum):
+    """Exact two operator review outcomes for quarantined claims."""
+
+    PROMOTE = "PROMOTE"
+    DISMISS = "DISMISS"
+
+
+class QuarantineReviewRequest(BaseModel):
+    """Operator review payload for a quarantined evidence item."""
+
+    outcome: QuarantineReviewOutcome
+    reviewer: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    operator_approved: bool = False
+    verification_evidence: Optional[EvidenceInput] = None
+    context_override: Optional[dict[str, list[str]]] = None
+    scope_mode_override: Optional[ScopeMode] = None
+    confirm_high_impact: bool = False
+    reviewed_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def validate_utc(self) -> "QuarantineReviewRequest":
+        if self.reviewed_at is not None:
+            self.reviewed_at = ensure_utc(self.reviewed_at)
+        return self
+
+
+class QuarantineReviewResponse(BaseModel):
+    """Auditable outcome of reviewing a quarantined claim."""
+
+    success: bool = False
+    evidence_id: UUID
+    quarantined_lineage_id: UUID
+    quarantined_memory_id: UUID
+    original_quarantine_event_id: Optional[UUID] = None
+    outcome: QuarantineReviewOutcome
+    review_event_id: Optional[UUID] = None
+    promoted_ingest_result: Optional[IngestResponse] = None
+    rejected_reason: Optional[str] = None
 

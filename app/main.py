@@ -7,10 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import build_container
-from app.api.routes import claims, events, health, memories
+from app.api.routes import claims, events, health, memories, quarantine
 from app.repositories.base import MemoryRepository, RepositoryError
 from app.services.event_ledger import EventLedgerError
 from app.services.impact_simulator import CycleDetectedError, ImpactSimulatorError
+from app.services.quarantine_service import (
+    QuarantineAlreadyReviewedError,
+    QuarantineError,
+    QuarantineNotFoundError,
+)
 from app.services.temporal_engine import TemporalConflictError, TemporalValidationError
 from app.services.triage_kernel import TriageError, UnknownSourceError
 
@@ -56,10 +61,23 @@ def create_app(repo: Optional[MemoryRepository] = None) -> FastAPI:
     async def handle_simulator_error(_: Request, exc: ImpactSimulatorError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
+    @application.exception_handler(QuarantineNotFoundError)
+    async def handle_quarantine_not_found(_: Request, exc: QuarantineNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @application.exception_handler(QuarantineAlreadyReviewedError)
+    async def handle_quarantine_conflict(_: Request, exc: QuarantineAlreadyReviewedError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @application.exception_handler(QuarantineError)
+    async def handle_quarantine_error(_: Request, exc: QuarantineError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
     application.include_router(health.router)
     application.include_router(claims.router)
     application.include_router(memories.router)
     application.include_router(events.router)
+    application.include_router(quarantine.router)
 
     return application
 

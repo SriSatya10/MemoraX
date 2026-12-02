@@ -218,6 +218,19 @@ class InMemoryMemoryRepository:
         self._evidence.append(stored)
         return stored.model_copy(deep=True)
 
+    def get_evidence(self, evidence_id: UUID) -> Optional[EvidenceRecord]:
+        for rec in self._evidence:
+            if rec.evidence_id == evidence_id:
+                return rec.model_copy(deep=True)
+        return None
+
+    def list_quarantined_with_evidence(self) -> list[tuple[MemoryRecord, list[EvidenceRecord]]]:
+        quarantined = self.find_memories(status=MemoryStatus.QUARANTINED, open_tx_only=False)
+        return [
+            (mem, self.list_evidence_for_lineage(mem.lineage_id))
+            for mem in quarantined
+        ]
+
     def list_evidence_for_lineage(self, lineage_id: UUID) -> list[EvidenceRecord]:
         return [e.model_copy(deep=True) for e in self._evidence if e.lineage_id == lineage_id]
 
