@@ -116,6 +116,16 @@ class MemoryRepository(Protocol):
         """Persist a directed dependency edge (from_lineage_id -> to_lineage_id)."""
         ...
 
+    def deactivate_edge(
+        self,
+        from_lineage_id: UUID,
+        to_lineage_id: UUID,
+        relation_type: str,
+        authorized: bool = False,
+    ) -> EdgeRecord:
+        """Mark an existing dependency edge inactive only when explicitly authorized."""
+        ...
+
     def list_edges(self, active_only: bool = True) -> list[EdgeRecord]:
         """Return stored dependency edges."""
         ...

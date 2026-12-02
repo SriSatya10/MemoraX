@@ -242,6 +242,23 @@ class InMemoryMemoryRepository:
         self._edges[key] = stored
         return stored.model_copy(deep=True)
 
+    def deactivate_edge(
+        self,
+        from_lineage_id: UUID,
+        to_lineage_id: UUID,
+        relation_type: str,
+        authorized: bool = False,
+    ) -> EdgeRecord:
+        if not authorized:
+            raise RepositoryError("Explicit authorization is required to deactivate a dependency edge.")
+        key = (from_lineage_id, to_lineage_id, relation_type)
+        existing = self._edges.get(key)
+        if existing is None or not existing.active:
+            raise RepositoryError(f"Active edge not found: {key}")
+        updated = existing.model_copy(update={"active": False}, deep=True)
+        self._edges[key] = updated
+        return updated.model_copy(deep=True)
+
     def list_edges(self, active_only: bool = True) -> list[EdgeRecord]:
         return [
             e.model_copy(deep=True)

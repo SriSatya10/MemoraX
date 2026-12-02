@@ -205,9 +205,13 @@ class ImpactedNode(BaseModel):
 class ImpactReport(BaseModel):
     """Read-only pre-commit blast radius report."""
 
-    risk_level: Literal["NONE", "LOW", "HIGH"]
+    risk_level: Literal["NONE", "LOW", "MEDIUM", "HIGH"]
     requires_confirmation: bool
     cycle_detected: bool = False
+    direct_count: int = 0
+    transitive_count: int = 0
+    heuristic_risk_score: Optional[int] = None
+    summary: str = ""
     impacted_memories: list[ImpactedNode] = Field(default_factory=list)
     unaffected_lineages: list[UUID] = Field(default_factory=list)
     stale_query_ids: list[UUID] = Field(default_factory=list)
@@ -325,6 +329,8 @@ class MemoryEventRecord(BaseModel):
     primary_lineage_id: UUID
     target_event_id: Optional[UUID] = None
     is_reverted: bool = False
+    actor: Optional[str] = None
+    reason: str = ""
     explanation: dict
     impact_snapshot: list[dict] = Field(default_factory=list)
     before_state: Optional[dict] = None
