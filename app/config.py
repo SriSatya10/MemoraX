@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = 20.0
     gemini_max_retries: int = 2
     gemini_cache_enabled: bool = False
+    demo_mode_enabled: bool = False
 
 
 @lru_cache(maxsize=1)

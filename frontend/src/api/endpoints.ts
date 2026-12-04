@@ -1,0 +1,148 @@
+import { apiClient } from "./client";
+import type {
+  BitemporalQueryRequest,
+  BitemporalQueryResponse,
+  ClaimExtractionRequest,
+  ClaimExtractionResponse,
+  EventDetailResponse,
+  HealthResponse,
+  IngestClaimRequest,
+  IngestResponse,
+  ListEventsParams,
+  ListMemoriesParams,
+  MemoryDependenciesResponse,
+  MemoryEventRecord,
+  MemoryLineageResponse,
+  MemoryRecord,
+  MemoryTimelineResponse,
+  QuarantineItem,
+  QuarantineReviewRequest,
+  QuarantineReviewResponse,
+  RollbackPayload,
+  RollbackResponse,
+} from "./types";
+
+export async function checkHealth(): Promise<HealthResponse> {
+  const { data } = await apiClient.get<HealthResponse>("/health");
+  return data;
+}
+
+export async function extractClaims(
+  payload: ClaimExtractionRequest,
+): Promise<ClaimExtractionResponse> {
+  const { data } = await apiClient.post<ClaimExtractionResponse>(
+    "/claims/extract",
+    payload,
+  );
+  return data;
+}
+
+export async function ingestClaim(
+  payload: IngestClaimRequest,
+): Promise<IngestResponse> {
+  const { data } = await apiClient.post<IngestResponse>(
+    "/claims/ingest",
+    payload,
+  );
+  return data;
+}
+
+export async function simulateClaimImpact(
+  payload: IngestClaimRequest,
+): Promise<IngestResponse> {
+  const { data } = await apiClient.post<IngestResponse>(
+    "/claims/simulate",
+    payload,
+  );
+  return data;
+}
+
+export async function listMemories(
+  params?: ListMemoriesParams,
+): Promise<MemoryRecord[]> {
+  const { data } = await apiClient.get<MemoryRecord[]>("/memories", { params });
+  return data;
+}
+
+export async function queryTemporalMemories(
+  payload: BitemporalQueryRequest,
+): Promise<BitemporalQueryResponse> {
+  const { data } = await apiClient.post<BitemporalQueryResponse>(
+    "/memories/query-temporal",
+    payload,
+  );
+  return data;
+}
+
+export async function getMemoryLineage(
+  lineageId: string,
+): Promise<MemoryLineageResponse> {
+  const { data } = await apiClient.get<MemoryLineageResponse>(
+    `/memories/${encodeURIComponent(lineageId)}`,
+  );
+  return data;
+}
+
+export async function getMemoryTimeline(
+  lineageId: string,
+): Promise<MemoryTimelineResponse> {
+  const { data } = await apiClient.get<MemoryTimelineResponse>(
+    `/memories/${encodeURIComponent(lineageId)}/timeline`,
+  );
+  return data;
+}
+
+export async function getMemoryDependencies(
+  lineageId: string,
+): Promise<MemoryDependenciesResponse> {
+  const { data } = await apiClient.get<MemoryDependenciesResponse>(
+    `/memories/${encodeURIComponent(lineageId)}/dependencies`,
+  );
+  return data;
+}
+
+export async function listEvents(
+  params?: ListEventsParams,
+): Promise<MemoryEventRecord[]> {
+  const { data } = await apiClient.get<MemoryEventRecord[]>("/events", {
+    params,
+  });
+  return data;
+}
+
+export async function getEventDetail(
+  eventId: string,
+): Promise<EventDetailResponse> {
+  const { data } = await apiClient.get<EventDetailResponse>(
+    `/events/${encodeURIComponent(eventId)}`,
+  );
+  return data;
+}
+
+export async function rollbackEvent(
+  eventId: string,
+  payload: RollbackPayload,
+): Promise<RollbackResponse> {
+  const { data } = await apiClient.post<RollbackResponse>(
+    `/events/${encodeURIComponent(eventId)}/rollback`,
+    payload,
+  );
+  return data;
+}
+
+export async function listQuarantine(): Promise<QuarantineItem[]> {
+  const { data } = await apiClient.get<QuarantineItem[]>("/quarantine");
+  return data;
+}
+
+export async function reviewQuarantineEvidence(
+  evidenceId: string,
+  payload: QuarantineReviewRequest,
+): Promise<QuarantineReviewResponse> {
+  const { data } = await apiClient.post<QuarantineReviewResponse>(
+    `/quarantine/${encodeURIComponent(evidenceId)}/review`,
+    payload,
+  );
+  return data;
+}
+

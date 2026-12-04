@@ -78,8 +78,13 @@ def build_container(
 
 
 def get_container(request: Request) -> MemoraXContainer:
-    """FastAPI dependency returning the app-scoped MemoraXContainer."""
-    return request.app.state.container
+    """Return a request-scoped snapshot of the app-scoped MemoraXContainer."""
+    cached = getattr(request.state, "_memorax_container", None)
+    if isinstance(cached, MemoraXContainer):
+        return cached
+    container = request.app.state.container
+    request.state._memorax_container = container
+    return container
 
 
 def get_repository(request: Request) -> MemoryRepository:

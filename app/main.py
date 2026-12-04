@@ -1,5 +1,6 @@
 """FastAPI entrypoint for the MemoraX memory governance engine."""
 
+import threading
 from typing import Optional
 
 from fastapi import FastAPI, Request
@@ -7,7 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import build_container
-from app.api.routes import claims, events, health, memories, quarantine
+from app.api.routes import claims, demo, events, health, memories, quarantine
+from app.config import get_settings
 from app.repositories.base import MemoryRepository, RepositoryError
 from app.services.event_ledger import EventLedgerError
 from app.services.extractor import (
@@ -31,6 +33,7 @@ from app.services.triage_kernel import TriageError, UnknownSourceError
 def create_app(
     repo: Optional[MemoryRepository] = None,
     extractor: Optional[ClaimExtractor] = None,
+    demo_mode: Optional[bool] = None,
 ) -> FastAPI:
     """Create and configure a FastAPI application backed by MemoraX services."""
     application = FastAPI(
@@ -40,6 +43,10 @@ def create_app(
     )
 
     application.state.container = build_container(repo=repo, extractor=extractor)
+    application.state.demo_mode_enabled = (
+        demo_mode if demo_mode is not None else get_settings().demo_mode_enabled
+    )
+    application.state.demo_lock = threading.Lock()
 
     application.add_middleware(
         CORSMiddleware,
@@ -106,6 +113,7 @@ def create_app(
     application.include_router(memories.router)
     application.include_router(events.router)
     application.include_router(quarantine.router)
+    application.include_router(demo.router)
 
     return application
 

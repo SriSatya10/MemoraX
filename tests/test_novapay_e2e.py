@@ -2,6 +2,9 @@
 
 from datetime import datetime, timezone
 
+import pytest
+
+from app.api.dependencies import default_sources
 from app.models.schemas import (
     EventType,
     ImpactClassification,
@@ -11,11 +14,13 @@ from app.models.schemas import (
     MemoryStatus,
     RollbackRequest,
     ScopeMode,
+    SourceConfig,
     ExtractedClaim,
     EvidenceInput,
     EvidenceType,
 )
-from app.scenarios.novapay_demo import run_novapay_scenario
+from app.repositories import InMemoryMemoryRepository
+from app.scenarios.novapay_demo import NovaPayScenarioError, run_novapay_scenario
 from app.services.temporal_engine import intervals_overlap
 from app.services.triage_kernel import TriageKernel
 
@@ -196,4 +201,146 @@ def test_novapay_scenario_is_deterministic_across_runs() -> None:
     assert res1.temporal_queries == res2.temporal_queries
     assert res1.dec2_impact_preview.direct_count == res2.dec2_impact_preview.direct_count
     assert res1.dec2_impact_preview.transitive_count == res2.dec2_impact_preview.transitive_count
+
+
+def test_novapay_injected_repository_identity_and_missing_fixture_registration() -> None:
+    injected = InMemoryMemoryRepository(initial_sources=default_sources())
+    assert injected.get_source("oncall_alert") is not None
+    assert injected.get_source("oncall_alert_fixture") is None
+
+    res, returned_repo, temporal, _, ledger = run_novapay_scenario(repo=injected)
+
+    assert returned_repo is injected
+    assert res.completed_through_step == 6
+    assert injected.get_source("oncall_alert") is not None
+    assert injected.get_source("oncall_alert").reliability_prior == 0.78  # type: ignore[union-attr]
+    assert injected.get_source("oncall_alert_fixture") is not None
+    assert injected.get_source("oncall_alert_fixture").reliability_prior == 0.96  # type: ignore[union-attr]
+    assert res.temporal_queries["dec03_at_dec04_after_rollback"] == ["opaque"]
+    assert ledger.is_event_reverted(res.erroneous_event_id) is True
+    assert [
+        m.object_value
+        for m in temporal.query_at(utc(2026, 12, 4, 12), None, lineage_id=res.auth_lineage_id)
+    ] == ["opaque"]
+
+
+def test_novapay_stage_5_stops_before_rollback_and_supports_interactive_rollback() -> None:
+    injected = InMemoryMemoryRepository(initial_sources=default_sources())
+    res5, returned_repo, temporal, simulator, ledger = run_novapay_scenario(
+        repo=injected, max_step=5
+    )
+
+    assert returned_repo is injected
+    assert res5.completed_through_step == 5
+    assert res5.rollback_dry_run is None
+    assert res5.rollback_committed is None
+    assert len(res5.steps) == 8
+    assert res5.steps[-1].step_name == "5_dec03_erroneous_hs256_update"
+    assert res5.erroneous_event_id == res5.steps[-1].event_id
+    assert ledger.is_event_reverted(res5.erroneous_event_id) is False
+    assert ledger.list_events(event_type=EventType.EVENT_REVERTED) == []
+    assert res5.temporal_queries == {
+        "nov30_at_nov30": ["RS256"],
+        "nov30_at_dec02_after_audit": ["opaque"],
+        "dec03_at_dec03_after_hs256": ["HS256"],
+    }
+    assert [
+        m.object_value
+        for m in temporal.query_at(utc(2026, 12, 3, 12), None, lineage_id=res5.auth_lineage_id)
+    ] == ["HS256"]
+
+    # Interactive Step 6 rollback executes cleanly afterward using exposed erroneous_event_id
+    rb = ledger.rollback_event(
+        RollbackRequest(
+            event_id=res5.erroneous_event_id,
+            operator_note="Interactive Stage 6 rollback verification",
+            actor="demo_operator",
+            tx_time=utc(2026, 12, 4, 10),
+            dry_run=False,
+            confirm_high_impact=True,
+        ),
+        simulator=simulator,
+    )
+    assert rb.success is True
+    assert ledger.is_event_reverted(res5.erroneous_event_id) is True
+    assert [
+        m.object_value
+        for m in temporal.query_at(utc(2026, 12, 4, 12), None, lineage_id=res5.auth_lineage_id)
+    ] == ["opaque"]
+
+
+def test_novapay_two_pass_source_conflict_causes_zero_writes() -> None:
+    # Include a conflict on oncall_alert_fixture AND omit chat_slack to prove
+    # two-pass validation aborts before registering missing sources or writing data.
+    conflicting_sources = [
+        SourceConfig(name="official_rfc", source_type="architecture_spec", reliability_prior=0.92),
+        SourceConfig(name="security_audit", source_type="signed_audit", reliability_prior=0.95),
+        SourceConfig(name="telemetry_log", source_type="system_telemetry", reliability_prior=0.90),
+        SourceConfig(name="senior_engineer", source_type="human_expert", reliability_prior=0.84),
+        SourceConfig(name="oncall_alert_fixture", source_type="monitoring_fixture", reliability_prior=0.40),
+    ]
+    repo = InMemoryMemoryRepository(initial_sources=conflicting_sources)
+
+    with pytest.raises(NovaPayScenarioError) as exc_info:
+        run_novapay_scenario(repo=repo)
+
+    err = exc_info.value
+    assert err.stage == "source_validation"
+    assert err.may_have_partial_writes is False
+    assert err.completed_steps == []
+    # Conflicting prior was NOT overwritten, missing chat_slack was NOT registered, zero memories/events created
+    assert repo.get_source("oncall_alert_fixture").reliability_prior == 0.40  # type: ignore[union-attr]
+    assert repo.get_source("chat_slack") is None
+    assert repo.list_all_memories() == []
+    assert repo.list_events() == []
+
+
+def test_novapay_missing_upsert_source_fails_cleanly() -> None:
+    repo = InMemoryMemoryRepository(initial_sources=default_sources())
+    setattr(repo, "upsert_source", None)
+
+    with pytest.raises(NovaPayScenarioError) as exc_info:
+        run_novapay_scenario(repo=repo)
+
+    assert exc_info.value.stage == "source_registration"
+    assert exc_info.value.may_have_partial_writes is False
+    assert repo.list_all_memories() == []
+    assert repo.list_events() == []
+
+
+def test_novapay_invalid_max_step_causes_zero_repository_mutation() -> None:
+    repo = InMemoryMemoryRepository(initial_sources=default_sources())
+
+    with pytest.raises(NovaPayScenarioError) as exc_info:
+        run_novapay_scenario(repo=repo, max_step=4)  # type: ignore[arg-type]
+
+    assert exc_info.value.stage == "stage_validation"
+    assert exc_info.value.may_have_partial_writes is False
+    assert repo.get_source("oncall_alert_fixture") is None
+    assert repo.list_all_memories() == []
+    assert repo.list_events() == []
+
+
+def test_novapay_mid_scenario_failure_reports_failed_stage_and_partial_writes() -> None:
+    class FailingStep5Repo(InMemoryMemoryRepository):
+        def create_memory(self, memory):  # type: ignore[override]
+            if memory.object_value == "HS256":
+                raise RuntimeError("Simulated persistence failure on Step 5 HS256 write")
+            return super().create_memory(memory)
+
+    repo = FailingStep5Repo(initial_sources=default_sources())
+
+    with pytest.raises(NovaPayScenarioError) as exc_info:
+        run_novapay_scenario(repo=repo, max_step=6)
+
+    err = exc_info.value
+    assert err.stage == "5_dec03_erroneous_hs256_update"
+    assert err.may_have_partial_writes is True
+    # Only the 7 completed steps before Step 5 are counted
+    assert len(err.completed_steps) == 7
+    assert [s.step_name for s in err.completed_steps][-1] == "4B_dec02_telemetry_corroboration"
+    assert "partial writes" in str(err).lower()
+    # Earlier stages remained in the injected repository rather than falsely wiping caller state
+    assert len(repo.list_all_memories()) > 0
+
 
