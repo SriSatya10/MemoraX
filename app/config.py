@@ -27,11 +27,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     context_taxonomy_path: Path = BASE_DIR / "config" / "context_taxonomy.json"
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 20.0
     gemini_max_retries: int = 2
     gemini_cache_enabled: bool = False
     demo_mode_enabled: bool = False
+    evaluator_seed_allowed: bool = False
 
 
 @lru_cache(maxsize=1)

@@ -261,8 +261,8 @@ export function BitemporalTimelinePage() {
             Bitemporal Timeline
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect truth across orthogonal World Time (reality) and Knowledge
-            Time (system belief) axes, and execute dual-axis historical queries.
+            Compare what was true in the real world against what MemoraX knew at
+            any point in time.
           </p>
         </div>
         <Button
@@ -276,7 +276,7 @@ export function BitemporalTimelinePage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Lineages
+          Refresh
         </Button>
       </div>
 
@@ -285,33 +285,30 @@ export function BitemporalTimelinePage() {
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <HelpCircle className="h-4 w-4 text-primary" />
-            Why World Time and Knowledge Time Diverge
+            Two Clocks: Real World vs. AI Memory
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 text-xs leading-relaxed text-muted-foreground">
           <div className="rounded-md border border-sky-500/30 bg-sky-500/10 p-3.5 space-y-1">
             <p className="font-semibold text-sky-200">
-              World Time ([valid_from, valid_to))
+              World Time (When it was true)
             </p>
             <p>
               <strong className="text-foreground">
-                &ldquo;What was true at this point in the world?&rdquo;
+                &ldquo;What was true in reality at that moment?&rdquo;
               </strong>{" "}
-              Tracks when a configuration, contract, or entity state actually
-              took effect in reality.
+              Tracks when a setting or rule actually started and ended in the real world.
             </p>
           </div>
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-1">
             <p className="font-semibold text-amber-200">
-              Knowledge Time ([tx_from, tx_to))
+              Knowledge Time (When the AI knew it)
             </p>
             <p>
               <strong className="text-foreground">
-                &ldquo;What did MemoraX believe at this point?&rdquo;
+                &ldquo;What did MemoraX believe at that moment?&rdquo;
               </strong>{" "}
-              Tracks when evidence arrived or when an audit/rollback closed an
-              earlier belief without deleting history. Late-arriving audits
-              create retroactive <strong className="text-foreground">Knowledge Lag</strong>.
+              Tracks when a note arrived or was undone—without ever erasing older beliefs.
             </p>
           </div>
         </CardContent>
@@ -322,15 +319,10 @@ export function BitemporalTimelinePage() {
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
-            Lineage Bitemporal History
+            Fact Timeline Chart
           </CardTitle>
           <CardDescription>
-            Select a memory lineage from <code className="font-mono text-xs">GET /memories</code>{" "}
-            to load its revisions and governance events via{" "}
-            <code className="font-mono text-xs">
-              GET /memories/{"{lineage_id}"}/timeline
-            </code>
-            .
+            Pick a fact below to see how its value changed across both clocks.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -350,7 +342,7 @@ export function BitemporalTimelinePage() {
                 htmlFor="timeline-lineage-select"
                 className="text-xs font-medium text-foreground"
               >
-                Select Memory Lineage
+                Choose a Fact
               </label>
               <Select
                 id="timeline-lineage-select"
@@ -360,15 +352,15 @@ export function BitemporalTimelinePage() {
               >
                 <option value="">
                   {loadingMemories
-                    ? "Loading lineages…"
+                    ? "Loading facts…"
                     : lineageOptions.length === 0
-                      ? "No stored memory lineages available"
-                      : "Choose a memory lineage to visualize…"}
+                      ? "No facts stored yet"
+                      : "Pick a fact to inspect…"}
                 </option>
                 {lineageOptions.map((item) => (
                   <option key={item.lineageId} value={item.lineageId}>
                     {item.representative.subject}.{item.representative.predicate}{" "}
-                    = {item.representative.object_value} ({item.count} slice
+                    = {item.representative.object_value} ({item.count} version
                     {item.count === 1 ? "" : "s"})
                   </option>
                 ))}
@@ -379,14 +371,14 @@ export function BitemporalTimelinePage() {
           {timelineLoading && (
             <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              Loading bitemporal slices and event history…
+              Loading timeline…
             </div>
           )}
 
           {timelineError && (
             <StateBanner
               tone={timelineError.status === null ? "offline" : "error"}
-              title="Failed to load lineage timeline"
+              title="Could not load timeline"
               description={timelineError.message}
             />
           )}
@@ -394,8 +386,8 @@ export function BitemporalTimelinePage() {
           {!selectedLineageId && !timelineLoading && !memoriesError && (
             <StateBanner
               tone="info"
-              title="No lineage selected"
-              description="Choose a memory lineage above to visualize its separate World Time and Knowledge Time intervals."
+              title="No fact selected"
+              description="Pick a fact above to view its timeline chart."
             />
           )}
         </CardContent>
@@ -424,20 +416,13 @@ export function BitemporalTimelinePage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Search className="h-4 w-4 text-primary" />
-                Historical Bitemporal Query
+                Time-Travel Question
               </CardTitle>
               <CardDescription>
-                Query stored slices across explicit World Time and Knowledge Time
-                coordinates via{" "}
-                <code className="font-mono text-xs">
-                  POST /memories/query-temporal
-                </code>
-                .
+                Ask what was true in the real world and what the AI believed at
+                any pair of dates.
               </CardDescription>
             </div>
-            <Badge variant="outline" className="font-mono">
-              BitemporalQueryRequest
-            </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -445,10 +430,10 @@ export function BitemporalTimelinePage() {
           <div className="rounded-md border border-border bg-background/50 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-foreground">
-                NovaPay Reference Coordinate Presets (Illustrative Examples Only)
+                Quick Example Dates (NovaPay Demo)
               </p>
               <span className="text-[11px] text-muted-foreground">
-                Fills query inputs only — never fabricates stored database rows.
+                Fills the date boxes below — reads your actual saved data.
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -476,7 +461,7 @@ export function BitemporalTimelinePage() {
                   htmlFor="query-world-time"
                   className="text-xs font-medium text-sky-300"
                 >
-                  World Time * (UTC ISO-8601)
+                  World Time * (When in reality)
                 </label>
                 <Input
                   id="query-world-time"
@@ -491,7 +476,7 @@ export function BitemporalTimelinePage() {
                   htmlFor="query-knowledge-time"
                   className="text-xs font-medium text-amber-300"
                 >
-                  Knowledge Time * (UTC ISO-8601)
+                  Knowledge Time * (When the AI knew)
                 </label>
                 <Input
                   id="query-knowledge-time"
@@ -509,7 +494,7 @@ export function BitemporalTimelinePage() {
                   htmlFor="query-subject"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Subject Scope (optional — leave blank for all subjects)
+                  Topic / System (optional — blank = all)
                 </label>
                 <Input
                   id="query-subject"
@@ -523,7 +508,7 @@ export function BitemporalTimelinePage() {
                   htmlFor="query-predicate"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Predicate Scope (optional)
+                  Property / Rule (optional)
                 </label>
                 <Input
                   id="query-predicate"
@@ -538,8 +523,7 @@ export function BitemporalTimelinePage() {
             <div className="space-y-2 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">
-                  Context Filter (optional{" "}
-                  <code className="font-mono">context_filter</code>)
+                  Scope Filter (optional)
                 </span>
                 <Button
                   type="button"
@@ -553,7 +537,7 @@ export function BitemporalTimelinePage() {
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Context Filter
+                  Add Scope Filter
                 </Button>
               </div>
               {contextFilterRows.map((row) => (
@@ -618,7 +602,7 @@ export function BitemporalTimelinePage() {
                 ) : (
                   <Search className="h-4 w-4" />
                 )}
-                Execute Bitemporal Query
+                Run Time-Travel Search
               </Button>
             </div>
           </form>
@@ -628,8 +612,8 @@ export function BitemporalTimelinePage() {
               tone={queryError.status === null ? "offline" : "error"}
               title={
                 queryError.status === null
-                  ? "Backend API Unreachable"
-                  : `Temporal Query Failed (${queryError.code})`
+                  ? "Backend Offline"
+                  : `Search Failed (${queryError.code})`
               }
               description={queryError.message}
             />
@@ -648,25 +632,25 @@ export function BitemporalTimelinePage() {
                   </Badge>
                 </div>
                 <Badge variant="outline" className="font-mono">
-                  {queryResult.memories.length} matching slice(s)
+                  {queryResult.memories.length} match(es)
                 </Badge>
               </div>
 
               {queryResult.memories.length === 0 ? (
                 <StateBanner
                   tone="info"
-                  title="No matching revision at these bitemporal coordinates"
-                  description="No stored slice intersects both the selected World Time and Knowledge Time coordinates (or the matching scenario data has not been ingested)."
+                  title="Nothing matched those dates"
+                  description="No stored fact was active at both the World Time and Knowledge Time you picked."
                 />
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Subject / Predicate</TableHead>
+                      <TableHead>Topic / Property</TableHead>
                       <TableHead>Believed Value</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Context</TableHead>
-                      <TableHead>World &amp; Knowledge Intervals</TableHead>
+                      <TableHead>Scope</TableHead>
+                      <TableHead>Time Ranges</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

@@ -348,3 +348,32 @@ export interface QuarantineItem {
   review_event?: MemoryEventRecord | null;
 }
 
+export type NovaPayMaxStep = 5 | 6;
+
+export interface DemoSeedRequest {
+  max_step?: NovaPayMaxStep;
+}
+
+export interface DemoSeedResponse {
+  seeded: boolean;
+  scenario: "novapay";
+  completed_through_step: NovaPayMaxStep;
+  steps_executed: number;
+  memories_count: number;
+  events_count: number;
+  sources_count: number;
+  auth_lineage_id: string;
+  erroneous_event_id: string;
+  erroneous_memory_id: string;
+  quarantined_count: number;
+  rollback_executed: boolean;
+}
+
+export interface DemoResetResponse {
+  reset: boolean;
+  persistence_mode: "in_memory";
+  memories_count: number;
+  events_count: number;
+  sources_count: number;
+}
+

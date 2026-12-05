@@ -193,12 +193,11 @@ export function ClaimWorkspacePage() {
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">
-          Claim Workspace
+          Add or Test a Fact
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Three explicit stages: (A) optional AI claim extraction, (B) manual
-          structured claim editing, and (C) read-only simulation before
-          deterministic triage commit.
+          Turn notes into a structured fact, preview what would happen, and save
+          it safely.
         </p>
       </div>
 
@@ -209,16 +208,13 @@ export function ClaimWorkspacePage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
-                Stage A — Structured Claim Extraction (Read-Only)
+                Step 1 — Pull Facts from Text (Optional AI Helper)
               </CardTitle>
               <CardDescription>
-                Extract candidate structured claims from source text. Extraction
-                never commits, simulates, or evaluates ingestion trust.
+                Reads your note and suggests structured facts. Nothing is saved
+                yet.
               </CardDescription>
             </div>
-            <Badge variant="outline" className="font-mono">
-              POST /claims/extract
-            </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -228,13 +224,13 @@ export function ClaimWorkspacePage() {
                 htmlFor="extract-raw-text"
                 className="text-xs font-medium text-foreground"
               >
-                Unstructured Source Text *
+                Paste Note, Message, or Document *
               </label>
               <Textarea
                 id="extract-raw-text"
                 value={extractText}
                 onChange={(e) => setExtractText(e.target.value)}
-                placeholder="Paste architecture notes, incident updates, or RFC statements to extract candidate claims…"
+                placeholder="Paste architecture notes, incident updates, or team messages here…"
                 rows={4}
               />
             </div>
@@ -245,13 +241,13 @@ export function ClaimWorkspacePage() {
                   htmlFor="extract-source-hint"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Source Hint (optional)
+                  Who Wrote This? (optional)
                 </label>
                 <Input
                   id="extract-source-hint"
                   value={sourceHint}
                   onChange={(e) => setSourceHint(e.target.value)}
-                  placeholder="e.g. official_rfc or incident-postmortem"
+                  placeholder="e.g. official_rfc or team_chat"
                 />
               </div>
               <div className="space-y-1.5">
@@ -259,7 +255,7 @@ export function ClaimWorkspacePage() {
                   htmlFor="extract-reference-time"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Explicit Reference Time UTC (optional, resolves relative dates)
+                  Reference Date/Time (optional)
                 </label>
                 <Input
                   id="extract-reference-time"
@@ -281,8 +277,7 @@ export function ClaimWorkspacePage() {
 
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                Extraction requires backend Gemini configuration; manual editing
-                below works independently.
+                AI reading is optional (needs a Gemini key); you can type facts directly below anytime.
               </p>
               <Button type="submit" variant="secondary" disabled={extracting}>
                 {extracting ? (
@@ -290,7 +285,7 @@ export function ClaimWorkspacePage() {
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                Extract Candidates
+                Find Facts in Text
               </Button>
             </div>
           </form>
@@ -306,14 +301,14 @@ export function ClaimWorkspacePage() {
               }
               title={
                 extractionError.status === 503
-                  ? "Gemini Extractor Unavailable (HTTP 503)"
+                  ? "AI Text Reader Not Configured (503)"
                   : extractionError.status === null
-                    ? "Backend API Unreachable"
-                    : `Extraction Failed (${extractionError.code})`
+                    ? "Backend Offline"
+                    : `Could Not Read Text (${extractionError.code})`
               }
               description={
                 extractionError.status === 503
-                  ? `${extractionError.message}. Use the Manual Structured Claim Editor in Stage B below to compose and triage claims directly.`
+                  ? `${extractionError.message}. Type the fact directly in Step 2 below instead.`
                   : extractionError.message
               }
             />
@@ -324,25 +319,24 @@ export function ClaimWorkspacePage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <Badge variant="active" className="font-mono">
-                    {extractionResult.candidates.length} candidate(s)
+                    {extractionResult.candidates.length} found
                   </Badge>
                   <Badge variant="outline" className="font-mono">
                     model: {extractionResult.model_used}
                   </Badge>
                   <Badge variant="secondary" className="font-mono">
-                    committed: false
+                    not saved
                   </Badge>
                 </div>
                 <span className="text-[11px] text-amber-300">
-                  Extraction confidence reflects parsing certainty only — NOT
-                  factual truth or source trust.
+                  AI certainty only shows how clearly it read the text — NOT whether the claim is true or trusted.
                 </span>
               </div>
 
               {extractionResult.warnings.length > 0 && (
                 <StateBanner
                   tone="warning"
-                  title="Extraction Warnings"
+                  title="Notes from AI Reader"
                   description={extractionResult.warnings.join(" | ")}
                 />
               )}
@@ -350,8 +344,8 @@ export function ClaimWorkspacePage() {
               {extractionResult.candidates.length === 0 ? (
                 <StateBanner
                   tone="info"
-                  title="No candidates extracted"
-                  description="No structured claims were emitted from the provided text. Enter claim fields manually below."
+                  title="No facts found"
+                  description="No clear facts were found in that text. Type the details below instead."
                 />
               ) : (
                 <div className="space-y-3">
@@ -371,7 +365,7 @@ export function ClaimWorkspacePage() {
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline" className="font-mono">
-                            Extraction Certainty:{" "}
+                            Reading Certainty:{" "}
                             {(cand.extraction_confidence * 100).toFixed(0)}%
                           </Badge>
                           <Button
@@ -381,7 +375,7 @@ export function ClaimWorkspacePage() {
                             onClick={() => handleLoadCandidate(cand, idx)}
                           >
                             <ArrowDownToLine className="h-3.5 w-3.5" />
-                            Load into Editor
+                            Use This Fact
                           </Button>
                         </div>
                       </div>
@@ -422,12 +416,9 @@ export function ClaimWorkspacePage() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Stage B — Structured Claim &amp; Evidence Editor</CardTitle>
+              <CardTitle>Step 2 — Review, Preview, and Save Fact</CardTitle>
               <CardDescription>
-                Author or refine the exact{" "}
-                <code className="font-mono text-xs">IngestClaimRequest</code>{" "}
-                payload. Missing timestamps and context attributes are left
-                empty rather than invented.
+                Fill in or edit the fact and its proof. Blank timestamps stay empty instead of being guessed.
               </CardDescription>
             </div>
             <Button
@@ -437,7 +428,7 @@ export function ClaimWorkspacePage() {
               onClick={handleResetEditor}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset Form
+              Clear Form
             </Button>
           </div>
         </CardHeader>
@@ -445,7 +436,7 @@ export function ClaimWorkspacePage() {
           {loadedCandidateNotice && (
             <StateBanner
               tone="info"
-              title="Candidate Loaded for Human Review"
+              title="Draft Loaded — Review Before Saving"
               description={loadedCandidateNotice}
             />
           )}
@@ -470,7 +461,7 @@ export function ClaimWorkspacePage() {
                     className="h-4 w-4 rounded border-border accent-sky-400"
                   />
                   <span>
-                    Confirm high-impact commit (
+                    Confirm high-impact save (
                     <code className="font-mono">confirm_high_impact</code>)
                   </span>
                 </label>
@@ -487,7 +478,7 @@ export function ClaimWorkspacePage() {
                     ) : (
                       <FlaskConical className="h-4 w-4" />
                     )}
-                    Simulate Impact (Dry Run)
+                    Preview Outcome (Dry Run)
                   </Button>
 
                   <Button
@@ -501,7 +492,7 @@ export function ClaimWorkspacePage() {
                     ) : (
                       <Send className="h-4 w-4" />
                     )}
-                    Commit / Ingest Claim
+                    Save Fact
                   </Button>
                 </div>
               </div>
@@ -515,8 +506,8 @@ export function ClaimWorkspacePage() {
           tone={submitError.status === null ? "offline" : "error"}
           title={
             submitError.status === null
-              ? "Cannot reach backend API"
-              : `Request Failed (${submitError.code})`
+              ? "Backend Offline"
+              : `Could Not Save (${submitError.code})`
           }
           description={submitError.message}
         />
@@ -535,12 +526,11 @@ export function ClaimWorkspacePage() {
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-1">
         <span className="flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-          Extraction and dry-run simulation never commit memory slices.
+          Step 1 (AI reader) and Preview never save anything.
         </span>
         <span className="flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-          Commits occur only on explicit{" "}
-          <code className="font-mono">POST /claims/ingest</code> execution.
+          Facts are saved only when you click Save Fact.
         </span>
       </div>
     </div>

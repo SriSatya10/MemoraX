@@ -219,9 +219,8 @@ export function MemoryExplorerPage() {
             Memory Explorer
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Browse stored bitemporal memory slices and inspect lineage history,
-            provenance evidence, and explicit dependency edges for a selected
-            memory.
+            Search stored facts and inspect their versions, proof, history, and
+            linked facts.
           </p>
         </div>
         <Button
@@ -235,7 +234,7 @@ export function MemoryExplorerPage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Memories
+          Refresh
         </Button>
       </div>
 
@@ -248,7 +247,7 @@ export function MemoryExplorerPage() {
                 htmlFor="memory-search"
                 className="text-xs font-medium text-muted-foreground"
               >
-                Filter loaded slices (subject, predicate, value, context, ID)
+                Search facts
               </label>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -256,7 +255,7 @@ export function MemoryExplorerPage() {
                   id="memory-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search subject, predicate, object value, or lineage ID…"
+                  placeholder="Search topic, property, value, or ID…"
                   className="pl-9"
                 />
               </div>
@@ -267,7 +266,7 @@ export function MemoryExplorerPage() {
                 htmlFor="memory-status-filter"
                 className="text-xs font-medium text-muted-foreground"
               >
-                Lifecycle Status
+                Status
               </label>
               <Select
                 id="memory-status-filter"
@@ -294,7 +293,7 @@ export function MemoryExplorerPage() {
                 htmlFor="open-tx-toggle"
                 className="cursor-pointer text-xs font-medium text-foreground select-none"
               >
-                Open Transaction Slices Only
+                Current Beliefs Only
               </label>
             </div>
           </div>
@@ -322,46 +321,45 @@ export function MemoryExplorerPage() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <Database className="h-4 w-4 text-primary" />
-                Memory Slices
+                Stored Facts
               </CardTitle>
               <Badge variant="outline" className="font-mono tabular-nums">
                 {filteredMemories.length} / {memories.length} shown
               </Badge>
             </div>
             <CardDescription>
-              Select any slice to load its lineage revisions, timeline events,
-              evidence provenance, and dependency graph.
+              Click any row to see its versions, proof, history, and links.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {loadingList ? (
               <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading memory records…
+                Loading facts…
               </div>
             ) : filteredMemories.length === 0 ? (
               <StateBanner
                 tone="info"
                 title={
                   memories.length === 0
-                    ? "No memory slices matched query"
-                    : "No slices match your text filter"
+                    ? "No facts found"
+                    : "No facts match your search"
                 }
                 description={
                   memories.length === 0
-                    ? "Adjust status/open-transaction filters or ingest claims via Claim Workspace."
-                    : "Clear or broaden the search input to view stored slices."
+                    ? "Load the demo on Dashboard, add a fact in Claim Workspace, or change filters."
+                    : "Clear or change your search text."
                 }
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Subject / Predicate</TableHead>
+                    <TableHead>Topic / Property</TableHead>
                     <TableHead>Value</TableHead>
-                    <TableHead>Lifecycle</TableHead>
-                    <TableHead>Scope &amp; Context</TableHead>
-                    <TableHead>Conf.</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Scope</TableHead>
+                    <TableHead>Trust</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -449,23 +447,22 @@ export function MemoryExplorerPage() {
         {/* Detail view */}
         <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
-            <CardTitle>Selected Lineage Inspector</CardTitle>
+            <CardTitle>Fact Details</CardTitle>
             <CardDescription>
-              Detailed lineage slices, bitemporal coordinates, evidence, and
-              explicit dependencies.
+              Version history, proof, timeline, and linked facts.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!selectedMemory && !detail.lineage && !detail.loading ? (
               <StateBanner
                 tone="info"
-                title="No memory selected"
-                description="Choose a row from the Memory Slices table to fetch its full lineage, chronological timeline, and dependency graph."
+                title="No fact selected"
+                description="Click a row on the left to inspect its details."
               />
             ) : detail.loading ? (
               <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading lineage details…
+                Loading details…
               </div>
             ) : (
               <>
@@ -517,7 +514,7 @@ export function MemoryExplorerPage() {
                       </div>
                       <div>
                         <span className="text-muted-foreground">
-                          Valid Interval:
+                          Valid in World:
                         </span>{" "}
                         <span className="font-mono text-foreground">
                           [{formatUtcTimestamp(selectedMemory.valid_from)},{" "}
@@ -526,7 +523,7 @@ export function MemoryExplorerPage() {
                       </div>
                       <div>
                         <span className="text-muted-foreground">
-                          Transaction Interval:
+                          Known by AI:
                         </span>{" "}
                         <span className="font-mono text-foreground">
                           [{formatUtcTimestamp(selectedMemory.tx_from)},{" "}
@@ -535,7 +532,7 @@ export function MemoryExplorerPage() {
                       </div>
                       <div>
                         <span className="text-muted-foreground">
-                          Confidence:
+                          Trust Score:
                         </span>{" "}
                         <span className="font-mono text-foreground tabular-nums">
                           {formatConfidence(selectedMemory.confidence)}
@@ -543,7 +540,7 @@ export function MemoryExplorerPage() {
                       </div>
                       <div>
                         <span className="text-muted-foreground">
-                          Scope Mode:
+                          Scope:
                         </span>{" "}
                         <span className="font-mono text-foreground">
                           {selectedMemory.scope_mode}
@@ -553,7 +550,7 @@ export function MemoryExplorerPage() {
 
                     <div className="space-y-1">
                       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Context Scope
+                        Where It Applies
                       </p>
                       {activeContextList.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
@@ -570,8 +567,8 @@ export function MemoryExplorerPage() {
                       ) : (
                         <p className="text-xs text-muted-foreground">
                           {selectedMemory.scope_mode === "GLOBAL_WILDCARD"
-                            ? "Explicitly declared global across scopes (GLOBAL_WILDCARD)."
-                            : "No context attributes attached (UNSPECIFIED)."}
+                            ? "Applies everywhere (GLOBAL_WILDCARD)."
+                            : "No specific scope attached (UNSPECIFIED)."}
                         </p>
                       )}
                     </div>
@@ -582,20 +579,20 @@ export function MemoryExplorerPage() {
                 <div className="flex flex-wrap gap-1.5 border-b border-border pb-2">
                   {(
                     [
-                      { id: "overview", label: "Slices", icon: Clock },
+                      { id: "overview", label: "Versions", icon: Clock },
                       {
                         id: "evidence",
-                        label: `Evidence (${detail.lineage?.evidence.length ?? 0})`,
+                        label: `Proof (${detail.lineage?.evidence.length ?? 0})`,
                         icon: FileText,
                       },
                       {
                         id: "timeline",
-                        label: `Timeline (${detail.timeline?.events.length ?? 0})`,
+                        label: `History (${detail.timeline?.events.length ?? 0})`,
                         icon: History,
                       },
                       {
                         id: "dependencies",
-                        label: "Dependencies",
+                        label: "Links",
                         icon: GitFork,
                       },
                     ] as const
@@ -692,8 +689,8 @@ export function MemoryExplorerPage() {
                     ) : !detail.lineage || detail.lineage.evidence.length === 0 ? (
                       <StateBanner
                         tone="info"
-                        title="No evidence records attached"
-                        description="This lineage currently has zero provenance records returned."
+                        title="No proof attached"
+                        description="No proof records are stored for this fact yet."
                       />
                     ) : (
                       <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -754,8 +751,8 @@ export function MemoryExplorerPage() {
                     ) : !detail.timeline || detail.timeline.events.length === 0 ? (
                       <StateBanner
                         tone="info"
-                        title="No timeline events found"
-                        description="No governance events are recorded for this lineage."
+                        title="No history yet"
+                        description="No change events are recorded for this fact."
                       />
                     ) : (
                       <>
@@ -819,28 +816,27 @@ export function MemoryExplorerPage() {
                     ) : (
                       <>
                         <p className="text-xs text-muted-foreground">
-                          Explicitly declared dependency edges only (not
-                          automatically inferred causality).
+                          Only links explicitly added between facts are shown here.
                         </p>
 
                         {detail.dependencies.cycle_detected && (
                           <StateBanner
                             tone="warning"
-                            title="Dependency cycle detected"
-                            description="Traversal stopped when encountering a repeated lineage cycle."
+                            title="Circular link detected"
+                            description="Stopped following links because they loop back."
                           />
                         )}
 
                         <div className="space-y-3 text-xs">
                           <div className="rounded-md border border-border bg-background/40 p-3 space-y-1.5">
                             <p className="font-medium text-foreground">
-                              Upstream Dependencies (
+                              Depends On (
                               {detail.dependencies.upstream_dependencies.length})
                             </p>
                             {detail.dependencies.upstream_dependencies.length ===
                             0 ? (
                               <p className="text-muted-foreground">
-                                None declared.
+                                None.
                               </p>
                             ) : (
                               <div className="flex flex-wrap gap-1.5">
@@ -866,13 +862,13 @@ export function MemoryExplorerPage() {
 
                           <div className="rounded-md border border-border bg-background/40 p-3 space-y-1.5">
                             <p className="font-medium text-foreground">
-                              Downstream Dependents (
+                              Affected If This Changes (
                               {detail.dependencies.discovered_dependents.length})
                             </p>
                             {detail.dependencies.discovered_dependents.length ===
                             0 ? (
                               <p className="text-muted-foreground">
-                                No downstream dependents.
+                                None.
                               </p>
                             ) : (
                               <div className="space-y-1.5">

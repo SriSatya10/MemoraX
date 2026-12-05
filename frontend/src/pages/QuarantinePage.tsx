@@ -282,10 +282,9 @@ export function QuarantinePage() {
             Quarantine Review
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect held claims and execute explicit{" "}
-            <code className="font-mono text-xs">PROMOTE</code> or{" "}
-            <code className="font-mono text-xs">DISMISS</code> governance
-            reviews without erasing original evidence or quarantine history.
+            Review suspicious or weak claims held here before deciding whether to{" "}
+            <code className="font-mono text-xs">PROMOTE</code> (approve) or{" "}
+            <code className="font-mono text-xs">DISMISS</code> (leave rejected).
           </p>
         </div>
         <Button
@@ -299,7 +298,7 @@ export function QuarantinePage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Queue
+          Refresh
         </Button>
       </div>
 
@@ -350,28 +349,27 @@ export function QuarantinePage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-400" />
-              Quarantined Claims
+              Held Claims
             </CardTitle>
             <CardDescription>
-              Loaded from <code className="font-mono text-xs">GET /quarantine</code>.
-              Select an item to inspect evidence and review options.
+              Click any item to see its proof and decide what to do.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
             {loading ? (
               <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading quarantine queue…
+                Loading review queue…
               </div>
             ) : visibleItems.length === 0 ? (
               <StateBanner
                 tone="info"
                 title={
                   queueFilter === "PENDING"
-                    ? "No pending quarantined claims"
-                    : "No quarantined items in this view"
+                    ? "Nothing waiting for review"
+                    : "No items in this view"
                 }
-                description="Rejected claims from Claim Workspace will appear here for operator review."
+                description="Weak or risky claims blocked during saving will show up here."
               />
             ) : (
               visibleItems.map((item) => {
@@ -430,9 +428,9 @@ export function QuarantinePage() {
         {/* Inspection & Review panel */}
         <Card className="xl:col-span-7">
           <CardHeader className="pb-3">
-            <CardTitle>Evidence Inspection &amp; Operator Decision</CardTitle>
+            <CardTitle>Proof &amp; Decision</CardTitle>
             <CardDescription>
-              Review full provenance before choosing{" "}
+              Check the source and proof before choosing{" "}
               <code className="font-mono text-xs">PROMOTE</code> or{" "}
               <code className="font-mono text-xs">DISMISS</code>.
             </CardDescription>
@@ -441,8 +439,8 @@ export function QuarantinePage() {
             {!selectedItem ? (
               <StateBanner
                 tone="info"
-                title="No quarantined item selected"
-                description="Select a quarantined claim from the list to inspect its preserved evidence, rejection rationale, and review actions."
+                title="Nothing selected"
+                description="Click an item on the left to inspect its proof and review options."
               />
             ) : (
               <>
@@ -471,11 +469,11 @@ export function QuarantinePage() {
                   </p>
 
                   {selectedItem.memory.rejection_reason && (
-                    <StateBanner
-                      tone="warning"
-                      title="Original Quarantine / Rejection Context"
-                      description={selectedItem.memory.rejection_reason}
-                    />
+                      <StateBanner
+                        tone="warning"
+                        title="Why It Was Held"
+                        description={selectedItem.memory.rejection_reason}
+                      />
                   )}
 
                   <div className="grid gap-1.5 sm:grid-cols-2 font-mono text-[11px] text-muted-foreground">
@@ -515,7 +513,7 @@ export function QuarantinePage() {
                 {/* Preserved Evidence */}
                 <div className="space-y-2.5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Preserved Evidence ({selectedItem.evidence.length})
+                    Saved Proof ({selectedItem.evidence.length})
                   </h3>
                   {selectedItem.evidence.length === 0 ? (
                     <StateBanner
@@ -585,7 +583,7 @@ export function QuarantinePage() {
                   <div className="rounded-md border border-border bg-background/60 p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
-                        Audit Review Completed
+                        Already Reviewed
                       </span>
                       {selectedItem.review_event && (
                         <EventTypeBadge
@@ -611,13 +609,13 @@ export function QuarantinePage() {
                       </>
                     )}
                     <p className="text-[11px] text-muted-foreground">
-                      Duplicate reviews are blocked by the immutable EventLedger.
+                      Already reviewed; history is locked so it cannot be reviewed twice.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-4 border-t border-border pt-4">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Operator Review Submission
+                      Your Decision
                     </h3>
 
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -626,7 +624,7 @@ export function QuarantinePage() {
                           htmlFor="review-reviewer"
                           className="text-xs font-medium text-foreground"
                         >
-                          Reviewer *
+                          Your Name / Role *
                         </label>
                         <Input
                           id="review-reviewer"
@@ -640,13 +638,13 @@ export function QuarantinePage() {
                           htmlFor="review-timestamp"
                           className="text-xs font-medium text-muted-foreground"
                         >
-                          Reviewed At (optional UTC ISO)
+                          Review Time (optional ISO)
                         </label>
                         <Input
                           id="review-timestamp"
                           value={reviewedAt}
                           onChange={(e) => setReviewedAt(e.target.value)}
-                          placeholder="Leave blank for server UTC now"
+                          placeholder="Blank = current time"
                           className="font-mono"
                         />
                       </div>
@@ -657,13 +655,13 @@ export function QuarantinePage() {
                         htmlFor="review-reason"
                         className="text-xs font-medium text-foreground"
                       >
-                        Audit Reason *
+                        Reason *
                       </label>
                       <Textarea
                         id="review-reason"
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="Document why this quarantined claim is promoted or dismissed…"
+                        placeholder="Explain why you are approving or dismissing this claim…"
                         rows={2}
                       />
                     </div>
@@ -671,8 +669,7 @@ export function QuarantinePage() {
                     {/* Promotion-specific gating inputs */}
                     <div className="rounded-md border border-border bg-background/40 p-3.5 space-y-3 text-xs">
                       <p className="font-semibold text-foreground">
-                        Promotion Gates &amp; Optional Verification Overrides (Used
-                        for PROMOTE only)
+                        Extra Checks (Only Needed for PROMOTE)
                       </p>
 
                       <div className="flex flex-col gap-2">
@@ -686,11 +683,11 @@ export function QuarantinePage() {
                             className="h-4 w-4 rounded border-border accent-sky-400"
                           />
                           <span>
-                            Explicit Operator Approval (
+                            I approve promoting this (
                             <code className="font-mono">
                               operator_approved = true
                             </code>
-                            ) — required for PROMOTE
+                            ) — required
                           </span>
                         </label>
 
@@ -704,7 +701,7 @@ export function QuarantinePage() {
                             className="h-4 w-4 rounded border-border accent-sky-400"
                           />
                           <span>
-                            Confirm High-Impact Commit (
+                            Confirm high-impact update (
                             <code className="font-mono">
                               confirm_high_impact = true
                             </code>
@@ -722,11 +719,7 @@ export function QuarantinePage() {
                             className="h-4 w-4 rounded border-border accent-sky-400"
                           />
                           <span>
-                            Attach Stronger Verification Evidence (
-                            <code className="font-mono">
-                              verification_evidence
-                            </code>
-                            )
+                            Add stronger verification proof (optional)
                           </span>
                         </label>
 
@@ -740,11 +733,7 @@ export function QuarantinePage() {
                             className="h-4 w-4 rounded border-border accent-sky-400"
                           />
                           <span>
-                            Clarify Context / Scope Override (
-                            <code className="font-mono">
-                              context_override / scope_mode_override
-                            </code>
-                            )
+                            Set or fix scope tags (optional)
                           </span>
                         </label>
                       </div>
@@ -907,7 +896,7 @@ export function QuarantinePage() {
                         onClick={() => openConfirmation("DISMISS")}
                       >
                         <XCircle className="h-4 w-4 text-rose-400" />
-                        Dismiss Claim (Preserve History)
+                        Dismiss (Keep in Log)
                       </Button>
 
                       <Button
@@ -917,7 +906,7 @@ export function QuarantinePage() {
                         onClick={() => openConfirmation("PROMOTE")}
                       >
                         <ShieldCheck className="h-4 w-4" />
-                        Promote via Triage Gates
+                        Promote to Active
                       </Button>
                     </div>
                   </div>
@@ -949,11 +938,11 @@ export function QuarantinePage() {
         <div className="space-y-4">
           <StateBanner
             tone={lastReviewResult.success ? "success" : "warning"}
-            title={`Quarantine Review Recorded: ${lastReviewResult.outcome}`}
+            title={`Review Saved: ${lastReviewResult.outcome}`}
             description={
               lastReviewResult.outcome === "DISMISS"
-                ? `Dismissal event ${lastReviewResult.review_event_id ?? "—"} appended. Original quarantined claim and evidence remain preserved out of active memory.`
-                : `Promotion event ${lastReviewResult.review_event_id ?? "—"} appended after deterministic triage evaluation.`
+                ? `Saved dismissal (${lastReviewResult.review_event_id ?? "—"}). Claim stays out of active memory, and the original record is kept.`
+                : `Saved promotion check (${lastReviewResult.review_event_id ?? "—"}).`
             }
           />
           {lastReviewResult.promoted_ingest_result && (
@@ -974,13 +963,13 @@ export function QuarantinePage() {
           <DialogHeader>
             <DialogTitle>
               {confirmDialog.outcome === "PROMOTE"
-                ? "Confirm Quarantine Promotion"
-                : "Confirm Quarantine Dismissal"}
+                ? "Promote This Claim?"
+                : "Dismiss This Claim?"}
             </DialogTitle>
             <DialogDescription>
               {confirmDialog.outcome === "PROMOTE"
-                ? "Promoting re-enters the deterministic TriageKernel pipeline. Activation is NOT guaranteed if trust margins, context compatibility, or high-impact gates fail."
-                : "Dismissing keeps this claim out of active memory by appending a QUARANTINE_DISMISSED event. Neither evidence nor the original quarantine event will be deleted."}
+                ? "The claim will go through safety and trust checks before it can become active."
+                : "Dismissing keeps this claim out of active facts while saving a record in the log."}
             </DialogDescription>
           </DialogHeader>
 

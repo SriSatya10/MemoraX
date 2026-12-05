@@ -171,13 +171,12 @@ export function ImpactSimulatorPage() {
             Impact Simulator
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Run read-only pre-commit triage and visualize downstream blast
-            radius before mutating memory slices. This workspace never commits
-            changes.
+            Test a proposed change before saving to see what other facts would
+            be affected. Nothing is saved here.
           </p>
         </div>
         <Badge variant="outline" className="w-fit font-mono">
-          POST /claims/simulate (Read-Only)
+          Preview Only
         </Badge>
       </div>
 
@@ -186,11 +185,9 @@ export function ImpactSimulatorPage() {
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Target Selection &amp; Proposed Change</CardTitle>
+              <CardTitle>Choose a Fact &amp; Test a Change</CardTitle>
               <CardDescription>
-                Optionally populate structural fields from an active memory in{" "}
-                <code className="font-mono text-xs">GET /memories</code>, or
-                author a proposed claim from scratch.
+                Pick an existing fact to prefill the form, or type a new one below.
               </CardDescription>
             </div>
             <Button
@@ -200,7 +197,7 @@ export function ImpactSimulatorPage() {
               onClick={handleReset}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset Simulator
+              Clear
             </Button>
           </div>
         </CardHeader>
@@ -210,13 +207,13 @@ export function ImpactSimulatorPage() {
               htmlFor="impact-prefill-select"
               className="text-xs font-medium text-foreground"
             >
-              Prefill Identity &amp; Context from Active Memory (Optional)
+              Start from an Existing Fact (Optional)
             </label>
             {memoriesError ? (
               <StateBanner
                 tone={memoriesError.status === null ? "offline" : "error"}
-                title="Could not fetch existing memories for prefill"
-                description={`${memoriesError.message}. You can still compose a simulation request manually below.`}
+                title="Could not load existing facts"
+                description={`${memoriesError.message}. You can still type a test change below.`}
               />
             ) : (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -228,10 +225,10 @@ export function ImpactSimulatorPage() {
                 >
                   <option value="">
                     {loadingMemories
-                      ? "Loading active memories…"
+                      ? "Loading facts…"
                       : uniqueLineageOptions.length === 0
-                        ? "No active open-tx memories available"
-                        : "Select an existing active memory lineage to modify…"}
+                        ? "No active facts available"
+                        : "Pick an existing fact to test…"}
                   </option>
                   {uniqueLineageOptions.map((mem) => (
                     <option key={mem.lineage_id} value={mem.lineage_id}>
@@ -241,7 +238,7 @@ export function ImpactSimulatorPage() {
                   ))}
                 </Select>
                 <p className="text-[11px] text-muted-foreground shrink-0">
-                  Timestamps remain blank until explicitly entered.
+                  Timestamps stay blank unless you enter them.
                 </p>
               </div>
             )}
@@ -256,8 +253,7 @@ export function ImpactSimulatorPage() {
               <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                  Guaranteed read-only preview — commits are disabled on this
-                  screen.
+                  Preview only — nothing is saved on this page.
                 </span>
                 <Button
                   type="button"
@@ -270,7 +266,7 @@ export function ImpactSimulatorPage() {
                   ) : (
                     <FlaskConical className="h-4 w-4" />
                   )}
-                  Run Impact Simulation
+                  Run Preview
                 </Button>
               </div>
             }
@@ -283,8 +279,8 @@ export function ImpactSimulatorPage() {
           tone={simError.status === null ? "offline" : "error"}
           title={
             simError.status === null
-              ? "Backend API Unreachable"
-              : `Simulation Failed (${simError.code})`
+              ? "Backend Offline"
+              : `Preview Failed (${simError.code})`
           }
           description={simError.message}
         />

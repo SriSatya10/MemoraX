@@ -38,7 +38,7 @@ export function StructuredClaimEditor({
       {/* Core Claim Triple */}
       <div className="space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Claim Definition
+          Fact Details
         </h3>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1.5">
@@ -46,7 +46,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-subject`}
               className="text-xs font-medium text-foreground"
             >
-              Subject *
+              Topic / System *
             </label>
             <Input
               id={`${idPrefix}-subject`}
@@ -62,7 +62,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-predicate`}
               className="text-xs font-medium text-foreground"
             >
-              Predicate *
+              Property / Rule *
             </label>
             <Input
               id={`${idPrefix}-predicate`}
@@ -78,7 +78,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-object`}
               className="text-xs font-medium text-foreground"
             >
-              Object Value *
+              Value *
             </label>
             <Input
               id={`${idPrefix}-object`}
@@ -96,7 +96,7 @@ export function StructuredClaimEditor({
             htmlFor={`${idPrefix}-raw-statement`}
             className="text-xs font-medium text-foreground"
           >
-            Raw Statement *
+            Plain Sentence *
           </label>
           <Input
             id={`${idPrefix}-raw-statement`}
@@ -104,7 +104,7 @@ export function StructuredClaimEditor({
             onChange={(e) =>
               setForm((p) => ({ ...p, raw_statement: e.target.value }))
             }
-            placeholder="Human-readable canonical statement for this claim"
+            placeholder="Write the claim as a clear sentence"
           />
         </div>
 
@@ -114,7 +114,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-scope-mode`}
               className="text-xs font-medium text-foreground"
             >
-              Context Scope Mode
+              Where It Applies
             </label>
             <Select
               id={`${idPrefix}-scope-mode`}
@@ -126,10 +126,10 @@ export function StructuredClaimEditor({
                 }))
               }
             >
-              <option value="UNSPECIFIED">UNSPECIFIED (unknown scope)</option>
-              <option value="EXPLICIT">EXPLICIT (declared context)</option>
+              <option value="UNSPECIFIED">UNSPECIFIED (unknown)</option>
+              <option value="EXPLICIT">EXPLICIT (specific scope)</option>
               <option value="GLOBAL_WILDCARD">
-                GLOBAL_WILDCARD (explicitly global)
+                GLOBAL_WILDCARD (applies everywhere)
               </option>
             </Select>
           </div>
@@ -138,7 +138,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-criticality`}
               className="text-xs font-medium text-foreground"
             >
-              Criticality
+              Importance
             </label>
             <Select
               id={`${idPrefix}-criticality`}
@@ -159,7 +159,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-valid-from`}
               className="text-xs font-medium text-muted-foreground"
             >
-              Valid From (optional UTC ISO)
+              Valid From (optional ISO time)
             </label>
             <Input
               id={`${idPrefix}-valid-from`}
@@ -176,7 +176,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-valid-to`}
               className="text-xs font-medium text-muted-foreground"
             >
-              Valid To (optional UTC ISO)
+              Valid To (optional ISO time)
             </label>
             <Input
               id={`${idPrefix}-valid-to`}
@@ -184,7 +184,7 @@ export function StructuredClaimEditor({
               onChange={(e) =>
                 setForm((p) => ({ ...p, valid_to: e.target.value }))
               }
-              placeholder="Leave blank if unbounded"
+              placeholder="Blank = still valid"
               className="font-mono"
             />
           </div>
@@ -192,11 +192,11 @@ export function StructuredClaimEditor({
 
         <p className="text-[11px] text-muted-foreground">
           {form.scope_mode === "UNSPECIFIED" &&
-            "UNSPECIFIED context is treated as ambiguous/unknown scope (not global truth) during triage and impact checks."}
+            "UNSPECIFIED means the scope is unknown (it will not overwrite scoped rules)."}
           {form.scope_mode === "EXPLICIT" &&
-            "EXPLICIT compares declared context dimensions for DISJOINT vs OVERLAPPING truth branches."}
+            "EXPLICIT checks your tags below so separate environments (like prod vs staging) stay separate."}
           {form.scope_mode === "GLOBAL_WILDCARD" &&
-            "GLOBAL_WILDCARD explicitly asserts this claim across all context scopes."}
+            "GLOBAL_WILDCARD applies this rule across all environments."}
         </p>
       </div>
 
@@ -205,12 +205,11 @@ export function StructuredClaimEditor({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Context Dimensions (Optional Key → Values)
+              Scope Tags (Optional)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Comma-separate values per dimension (e.g.{" "}
-              <code className="font-mono">env</code> →{" "}
-              <code className="font-mono">prod</code>).
+              For example: <code className="font-mono">env</code> →{" "}
+              <code className="font-mono">prod</code> (comma-separate multiple).
             </p>
           </div>
           <Button
@@ -230,7 +229,7 @@ export function StructuredClaimEditor({
             }
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Context Dimension
+            Add Scope Tag
           </Button>
         </div>
 
@@ -297,11 +296,11 @@ export function StructuredClaimEditor({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Declared Dependencies (Optional)
+              Linked Facts It Depends On (Optional)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Explicit upstream references declared by this claim (
-              <code className="font-mono">dependent → dependency</code>).
+              Optional links to other facts (
+              <code className="font-mono">this fact → depends on</code>).
             </p>
           </div>
           <Button
@@ -324,7 +323,7 @@ export function StructuredClaimEditor({
             }
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Dependency
+            Add Link
           </Button>
         </div>
 
@@ -411,7 +410,7 @@ export function StructuredClaimEditor({
       {/* Evidence Provenance */}
       <div className="space-y-3 border-t border-border pt-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Evidence Provenance &amp; Observation Time
+          Where Did This Come From?
         </h3>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1.5">
@@ -419,7 +418,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-evidence-source-name`}
               className="text-xs font-medium text-foreground"
             >
-              Source Name * (must be registered)
+              Source Name * (must be known)
             </label>
             <Input
               id={`${idPrefix}-evidence-source-name`}
@@ -441,7 +440,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-evidence-type`}
               className="text-xs font-medium text-foreground"
             >
-              Evidence Type
+              Evidence Kind
             </label>
             <Select
               id={`${idPrefix}-evidence-type`}
@@ -464,7 +463,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-evidence-origin-ref`}
               className="text-xs font-medium text-foreground"
             >
-              Origin Ref *
+              Reference ID *
             </label>
             <Input
               id={`${idPrefix}-evidence-origin-ref`}
@@ -499,7 +498,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-evidence-correlation-group`}
               className="text-xs font-medium text-muted-foreground"
             >
-              Correlation Group ID (optional)
+              Shared Copy Group (optional)
             </label>
             <Input
               id={`${idPrefix}-evidence-correlation-group`}
@@ -510,7 +509,7 @@ export function StructuredClaimEditor({
                   correlation_group_id: e.target.value,
                 }))
               }
-              placeholder="Optional correlation group"
+              placeholder="Optional group for copied reports"
             />
           </div>
           <div className="space-y-1.5">
@@ -518,7 +517,7 @@ export function StructuredClaimEditor({
               htmlFor={`${idPrefix}-observed-at`}
               className="text-xs font-medium text-muted-foreground"
             >
-              Observed At (optional UTC ISO)
+              When Observed (optional ISO time)
             </label>
             <Input
               id={`${idPrefix}-observed-at`}
@@ -526,7 +525,7 @@ export function StructuredClaimEditor({
               onChange={(e) =>
                 setForm((p) => ({ ...p, observed_at: e.target.value }))
               }
-              placeholder="Leave blank for server UTC now"
+              placeholder="Blank = current server time"
               className="font-mono"
             />
           </div>
@@ -537,7 +536,7 @@ export function StructuredClaimEditor({
             htmlFor={`${idPrefix}-evidence-raw-text`}
             className="text-xs font-medium text-foreground"
           >
-            Supporting Evidence Excerpt (raw_text) *
+            Proof Quote *
           </label>
           <Textarea
             id={`${idPrefix}-evidence-raw-text`}
@@ -545,7 +544,7 @@ export function StructuredClaimEditor({
             onChange={(e) =>
               setForm((p) => ({ ...p, evidence_raw_text: e.target.value }))
             }
-            placeholder="Verbatim evidence text recorded in provenance ledger…"
+            placeholder="Exact quote from the document, log, or message…"
             rows={3}
           />
         </div>
@@ -554,7 +553,7 @@ export function StructuredClaimEditor({
       {validationErrors.length > 0 && (
         <StateBanner
           tone="warning"
-          title="Fix validation errors before continuing"
+          title="Please fill in the required fields"
           description={validationErrors.join(" • ")}
         />
       )}

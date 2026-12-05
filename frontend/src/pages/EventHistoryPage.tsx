@@ -313,11 +313,11 @@ export function EventHistoryPage() {
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Event History &amp; Compensating Rollback
+            Event History &amp; Undo
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect the immutable append-only event ledger and execute verified
-            compensating rollbacks without deleting history.
+            See every change ever made and safely undo bad updates without
+            deleting history.
           </p>
         </div>
         <Button
@@ -331,7 +331,7 @@ export function EventHistoryPage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Ledger
+          Refresh
         </Button>
       </div>
 
@@ -344,7 +344,7 @@ export function EventHistoryPage() {
                 htmlFor="event-search"
                 className="text-xs font-medium text-muted-foreground"
               >
-                Search events (event ID, lineage ID, actor, reason)
+                Search events (ID, person, or reason)
               </label>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -352,7 +352,7 @@ export function EventHistoryPage() {
                   id="event-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter by UUID, actor, or reason…"
+                  placeholder="Search by ID, person, or reason…"
                   className="pl-9"
                 />
               </div>
@@ -363,7 +363,7 @@ export function EventHistoryPage() {
                 htmlFor="event-type-filter"
                 className="text-xs font-medium text-muted-foreground"
               >
-                Event Type (API Filter)
+                Action Type
               </label>
               <Select
                 id="event-type-filter"
@@ -388,7 +388,7 @@ export function EventHistoryPage() {
                 htmlFor="event-sort-order"
                 className="text-xs font-medium text-muted-foreground"
               >
-                Sequence Order
+                Order
               </label>
               <Select
                 id="event-sort-order"
@@ -410,8 +410,8 @@ export function EventHistoryPage() {
           tone={listError.status === null ? "offline" : "error"}
           title={
             listError.status === null
-              ? "Backend API Unreachable"
-              : "Failed to load events"
+              ? "Backend Offline"
+              : "Could not load history"
           }
           description={listError.message}
         />
@@ -425,22 +425,21 @@ export function EventHistoryPage() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <History className="h-4 w-4 text-primary" />
-                Immutable Event Ledger
+                Change Log
               </CardTitle>
               <Badge variant="outline" className="font-mono tabular-nums">
                 {filteredEvents.length} / {events.length}
               </Badge>
             </div>
             <CardDescription>
-              Ordered by monotonic sequence number from{" "}
-              <code className="font-mono text-xs">GET /events</code>.
+              Every change in order—oldest to newest. Click a row to inspect or undo.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {loadingList ? (
               <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading governance events…
+                Loading history…
               </div>
             ) : filteredEvents.length === 0 ? (
               <StateBanner
@@ -787,27 +786,22 @@ export function EventHistoryPage() {
                 <div className="space-y-3 border-t border-border pt-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Compensating Rollback Workflow
+                      Undo This Change (Safe Rollback)
                     </h3>
-                    <Badge variant="outline" className="font-mono text-[11px]">
-                      POST /events/{"{event_id}"}/rollback
-                    </Badge>
                   </div>
 
                   {!rollbackEligibility.eligible ? (
                     <StateBanner
                       tone="info"
-                      title="Event Not Eligible for Rollback"
+                      title="Cannot Undo This Entry"
                       description={rollbackEligibility.reason}
                     />
                   ) : (
                     <div className="space-y-3 rounded-md border border-border bg-background/50 p-3.5 text-xs">
                       <p className="text-muted-foreground">
-                        Compensating rollback closes open slices introduced by
-                        this event as <code className="font-mono">REVERTED</code>,
-                        inserts new <code className="font-mono">ACTIVE</code>{" "}
-                        revisions restoring prior state, and appends an immutable{" "}
-                        <code className="font-mono">EVENT_REVERTED</code> event.
+                        Restores the previous value as <code className="font-mono">ACTIVE</code>,
+                        marks this bad update <code className="font-mono">REVERTED</code>, and
+                        adds an <code className="font-mono">EVENT_REVERTED</code> record—keeping full history.
                       </p>
 
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -816,7 +810,7 @@ export function EventHistoryPage() {
                             htmlFor="rollback-actor"
                             className="font-medium text-foreground"
                           >
-                            Actor *
+                            Your Name / Role *
                           </label>
                           <Input
                             id="rollback-actor"
@@ -830,13 +824,13 @@ export function EventHistoryPage() {
                             htmlFor="rollback-tx-time"
                             className="font-medium text-muted-foreground"
                           >
-                            Rollback tx_time (optional UTC ISO)
+                            Undo Time (optional ISO)
                           </label>
                           <Input
                             id="rollback-tx-time"
                             value={txTime}
                             onChange={(e) => setTxTime(e.target.value)}
-                            placeholder="Leave blank for server UTC now"
+                            placeholder="Blank = current time"
                             className="font-mono"
                           />
                         </div>
@@ -847,13 +841,13 @@ export function EventHistoryPage() {
                           htmlFor="rollback-note"
                           className="font-medium text-foreground"
                         >
-                          Operator Note * (recorded in audit log)
+                          Why Are You Undoing This? *
                         </label>
                         <Textarea
                           id="rollback-note"
                           value={operatorNote}
                           onChange={(e) => setOperatorNote(e.target.value)}
-                          placeholder="Reason for executing compensating rollback…"
+                          placeholder="Reason for undoing this update…"
                           rows={2}
                         />
                       </div>
@@ -868,7 +862,7 @@ export function EventHistoryPage() {
                           className="h-4 w-4 rounded border-border accent-sky-400"
                         />
                         <span>
-                          Confirm high-impact rollback (
+                          Confirm high-impact undo (
                           <code className="font-mono">
                             confirm_high_impact
                           </code>
@@ -879,7 +873,7 @@ export function EventHistoryPage() {
                       {rollbackValidationErrors.length > 0 && (
                         <StateBanner
                           tone="warning"
-                          title="Validation errors"
+                          title="Please fill in the required fields"
                           description={rollbackValidationErrors.join(" • ")}
                         />
                       )}
@@ -896,7 +890,7 @@ export function EventHistoryPage() {
                           ) : (
                             <FlaskConical className="h-4 w-4" />
                           )}
-                          Preview Rollback (Dry Run)
+                          Preview Undo (Dry Run)
                         </Button>
 
                         <Button
@@ -910,7 +904,7 @@ export function EventHistoryPage() {
                           ) : (
                             <RotateCcw className="h-4 w-4" />
                           )}
-                          Execute Compensating Rollback
+                          Undo Change Now
                         </Button>
                       </div>
                     </div>
@@ -921,10 +915,10 @@ export function EventHistoryPage() {
                       tone={rollbackError.status === null ? "offline" : "error"}
                       title={
                         rollbackError.status === 409
-                          ? "Rollback Blocked by Conflict (HTTP 409)"
+                          ? "Undo Blocked by Conflict (409)"
                           : rollbackError.status === null
-                            ? "Backend API Unreachable"
-                            : `Rollback Rejected (${rollbackError.code})`
+                            ? "Backend Offline"
+                            : `Undo Rejected (${rollbackError.code})`
                       }
                       description={formatRollbackErrorMessage(rollbackError)}
                     />
@@ -935,23 +929,23 @@ export function EventHistoryPage() {
                       {rollbackResult.success ? (
                         <StateBanner
                           tone="success"
-                          title="Compensating Rollback Committed"
-                          description={`Original event ${formatShortId(rollbackResult.reverted_event_id)} remains preserved; compensating event ${formatShortId(rollbackResult.compensating_event_id)} restored state cleanly.`}
+                          title="Change Undone & Value Restored"
+                          description={`Original event ${formatShortId(rollbackResult.reverted_event_id)} is kept in history; undo event ${formatShortId(rollbackResult.compensating_event_id)} restored the prior value.`}
                         />
                       ) : rollbackResult.rejected_reason ===
                         "DRY_RUN_ROLLBACK_PREVIEW" ? (
                         <StateBanner
                           tone="info"
-                          title="Dry-Run Rollback Preview (No Mutations)"
-                          description="Simulated pre-rollback dependency impact without closing or creating memory revisions."
+                          title="Undo Preview Only (Not Saved)"
+                          description="Checked what would happen without changing anything."
                         />
                       ) : rollbackResult.rejected_reason ===
                         "AWAITING_HIGH_IMPACT_ROLLBACK_CONFIRMATION" ? (
                         <div className="space-y-2">
                           <StateBanner
                             tone="warning"
-                            title="High-Impact Rollback Confirmation Required"
-                            description="This rollback affects downstream dependents or high-criticality state. Check confirm_high_impact above before executing."
+                            title="High-Impact Confirmation Needed"
+                            description="This undo affects important or linked facts. Check confirm_high_impact above first."
                           />
                           <Button
                             type="button"
@@ -960,13 +954,13 @@ export function EventHistoryPage() {
                             onClick={() => setConfirmHighImpact(true)}
                           >
                             <AlertTriangle className="h-3.5 w-3.5" />
-                            Enable confirm_high_impact
+                            Check confirm_high_impact
                           </Button>
                         </div>
                       ) : (
                         <StateBanner
                           tone="warning"
-                          title="Rollback Did Not Commit"
+                          title="Undo Did Not Run"
                           description={rollbackResult.rejected_reason ?? "Rejected"}
                         />
                       )}
@@ -1032,13 +1026,11 @@ export function EventHistoryPage() {
       <Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Compensating Rollback</DialogTitle>
+            <DialogTitle>Undo This Change?</DialogTitle>
             <DialogDescription>
-              This appends a permanent <code className="font-mono">EVENT_REVERTED</code>{" "}
-              compensating event, marks active slice(s) from this mutation as{" "}
-              <code className="font-mono">REVERTED</code>, and inserts a new{" "}
-              <code className="font-mono">ACTIVE</code> restored revision. The
-              original event is never erased.
+              This restores the earlier value as <code className="font-mono">ACTIVE</code>,
+              marks this change <code className="font-mono">REVERTED</code>, and
+              logs an <code className="font-mono">EVENT_REVERTED</code> entry. Nothing is ever deleted.
             </DialogDescription>
           </DialogHeader>
 
@@ -1083,7 +1075,7 @@ export function EventHistoryPage() {
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              Confirm Compensating Rollback
+              Confirm Undo
             </Button>
           </DialogFooter>
         </DialogContent>

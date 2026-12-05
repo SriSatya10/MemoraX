@@ -190,8 +190,8 @@ export function TrustLedgerPage() {
             Trust Ledger
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect attached evidence provenance, correlation grouping, and
-            independent corroboration records for a selected memory lineage.
+            See the proof behind any fact and whether multiple reports are truly
+            independent or just repeated copies.
           </p>
         </div>
         <Button
@@ -205,7 +205,7 @@ export function TrustLedgerPage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Lineages
+          Refresh
         </Button>
       </div>
 
@@ -215,51 +215,45 @@ export function TrustLedgerPage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <HelpCircle className="h-4 w-4 text-primary" />
-              Trust &amp; Epistemic Distinctions
+              How Trust Works
             </CardTitle>
             <CardDescription>
-              MemoraX separates extraction uncertainty, configurable source
-              priors, per-evidence strength, and factual governance state.
+              MemoraX keeps AI reading confidence separate from source trust and proof.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 text-xs text-muted-foreground">
             <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
               <p className="font-semibold text-foreground">
-                Extraction Confidence
+                1. Reading Certainty
               </p>
               <p>
-                Measures only how cleanly text parsed into a structured claim;
-                never indicates factual truth or source reliability.
+                Only shows how clearly text parsed—not whether the source is honest or true.
               </p>
             </div>
             <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
               <p className="font-semibold text-foreground">
-                Source Reliability Prior
+                2. Source Reputation
               </p>
               <p>
-                Configurable illustrative baseline weight per registered source
-                (e.g. signed audit vs informal chat), not ground-truth accuracy.
+                Official audits carry more baseline weight than casual chat messages.
               </p>
             </div>
             <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
               <p className="font-semibold text-foreground">
-                Evidence Strength (<code className="font-mono">item_confidence</code>)
+                3. Proof Strength
               </p>
               <p>
-                Deterministic score computed from source prior × evidence type
-                weight (e.g. <code className="font-mono">SIGNED_SPEC</code> vs{" "}
-                <code className="font-mono">HEARSAY_RUMOR</code>).
+                Combines who sent it with what kind of proof it is (signed spec vs. rumor).
               </p>
             </div>
             <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
               <p className="font-semibold text-foreground">
-                Factual Truth &amp; Governance Status
+                4. Final Status
               </p>
               <p>
-                Whether a claim becomes <code className="font-mono">ACTIVE</code>,{" "}
+                Facts become <code className="font-mono">ACTIVE</code>,{" "}
                 <code className="font-mono">SUPERSEDED</code>, or{" "}
-                <code className="font-mono">QUARANTINED</code> depends on triage
-                across trust gates, correlation, context, and conflicts.
+                <code className="font-mono">QUARANTINED</code> based on trust and conflicts.
               </p>
             </div>
           </CardContent>
@@ -269,23 +263,15 @@ export function TrustLedgerPage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <AlertTriangle className="h-4 w-4 text-amber-400" />
-              Source Config Availability
+              Source Weights Note
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-xs leading-relaxed text-muted-foreground">
             <p>
-              The backend exposes registered source count in{" "}
-              <code className="font-mono text-foreground">GET /health</code>{" "}
-              and attaches per-item{" "}
-              <code className="font-mono text-foreground">source_name</code> and{" "}
-              <code className="font-mono text-foreground">item_confidence</code>{" "}
-              on each <code className="font-mono text-foreground">EvidenceRecord</code>.
+              Each proof record shows its <code className="font-mono text-foreground">source_name</code> and calculated strength score.
             </p>
             <p>
-              No backend endpoint lists full{" "}
-              <code className="font-mono text-foreground">SourceConfig</code>{" "}
-              reliability priors, so unexposed priors or global trust scores are
-              intentionally omitted rather than fabricated.
+              The backend does not expose full source weight settings over the API, so only stored proof scores are shown here.
             </p>
           </CardContent>
         </Card>
@@ -296,15 +282,10 @@ export function TrustLedgerPage() {
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Inspect Evidence by Memory Lineage
+            Check Proof for a Fact
           </CardTitle>
           <CardDescription>
-            Retrieves provenance on demand via{" "}
-            <code className="font-mono text-xs">
-              GET /memories/{"{lineage_id}"}
-            </code>{" "}
-            for the selected lineage only (avoiding N+1 calls across all
-            memories).
+            Pick a fact to load its proof records and trust checks.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -313,8 +294,8 @@ export function TrustLedgerPage() {
               tone={memoriesError.status === null ? "offline" : "error"}
               title={
                 memoriesError.status === null
-                  ? "Backend API Unreachable"
-                  : "Failed to load memories"
+                  ? "Backend Offline"
+                  : "Could not load facts"
               }
               description={memoriesError.message}
             />
@@ -324,7 +305,7 @@ export function TrustLedgerPage() {
                 htmlFor="trust-lineage-select"
                 className="text-xs font-medium text-foreground"
               >
-                Select Memory Lineage
+                Choose a Fact
               </label>
               <Select
                 id="trust-lineage-select"
@@ -334,10 +315,10 @@ export function TrustLedgerPage() {
               >
                 <option value="">
                   {loadingMemories
-                    ? "Loading lineages…"
+                    ? "Loading facts…"
                     : lineageOptions.length === 0
-                      ? "No memory lineages stored yet"
-                      : "Select a memory lineage to audit provenance…"}
+                      ? "No facts stored yet"
+                      : "Pick a fact to check its proof…"}
                 </option>
                 {lineageOptions.map((mem) => (
                   <option key={mem.lineage_id} value={mem.lineage_id}>
@@ -352,22 +333,22 @@ export function TrustLedgerPage() {
           {!selectedLineageId && !memoriesError && (
             <StateBanner
               tone="info"
-              title="No lineage selected"
-              description="Select a memory lineage above to inspect its evidence provenance, correlation groups, and triage confidence history."
+              title="No fact selected"
+              description="Pick a fact above to view its proof, copy groups, and trust checks."
             />
           )}
 
           {detailLoading && (
             <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              Loading evidence provenance…
+              Loading proof records…
             </div>
           )}
 
           {lineageError && (
             <StateBanner
               tone={lineageError.status === null ? "offline" : "error"}
-              title="Failed to load lineage evidence"
+              title="Could not load proof records"
               description={lineageError.message}
             />
           )}
@@ -399,7 +380,7 @@ export function TrustLedgerPage() {
                       state={selectedSummarySlice.integrity_state}
                     />
                     <Badge variant="outline" className="font-mono tabular-nums">
-                      Slice Conf:{" "}
+                      Trust:{" "}
                       {formatConfidence(selectedSummarySlice.confidence)}
                     </Badge>
                   </div>
@@ -409,7 +390,7 @@ export function TrustLedgerPage() {
                 <CardContent>
                   <StateBanner
                     tone="warning"
-                    title="Quarantine / Trust Gate Rejection Note"
+                    title="Quarantine Reason"
                     description={selectedSummarySlice.rejection_reason}
                   />
                 </CardContent>
@@ -424,15 +405,12 @@ export function TrustLedgerPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
-                    Attached Evidence Records ({lineageDetail.evidence.length})
+                    Proof Records ({lineageDetail.evidence.length})
                   </CardTitle>
                   <CardDescription>
-                    Forwarded or duplicate copies sharing{" "}
-                    <code className="font-mono text-xs">origin_ref</code>,{" "}
-                    <code className="font-mono text-xs">correlation_group_id</code>
-                    , or <code className="font-mono text-xs">author_id</code>{" "}
-                    are flagged as <code className="font-mono">CORRELATED</code>{" "}
-                    and do not count as independent corroboration.
+                    Repeated or forwarded copies sharing the same origin or group
+                    are marked <code className="font-mono">CORRELATED</code> and
+                    do not boost trust.
                   </CardDescription>
                 </div>
               </div>
@@ -441,19 +419,19 @@ export function TrustLedgerPage() {
               {lineageDetail.evidence.length === 0 ? (
                 <StateBanner
                   tone="info"
-                  title="No evidence records attached"
-                  description="No EvidenceRecord entries were returned for this lineage."
+                  title="No proof attached"
+                  description="No proof records were found for this fact."
                 />
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Source &amp; Origin</TableHead>
-                      <TableHead>Evidence Type</TableHead>
-                      <TableHead>Independence</TableHead>
-                      <TableHead>Correlation Group</TableHead>
-                      <TableHead>Strength (item_confidence)</TableHead>
-                      <TableHead>Ingested (UTC)</TableHead>
+                      <TableHead>Source &amp; Reference</TableHead>
+                      <TableHead>Proof Kind</TableHead>
+                      <TableHead>Independent?</TableHead>
+                      <TableHead>Copy Group</TableHead>
+                      <TableHead>Proof Score</TableHead>
+                      <TableHead>Saved At (UTC)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -554,11 +532,10 @@ export function TrustLedgerPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">
-                  Event Ledger Trust &amp; Triage Trace
+                  Trust Check History
                 </CardTitle>
                 <CardDescription>
-                  Explanation snapshots captured when evaluating incoming
-                  evidence for this lineage.
+                  Saved reasoning from each time new proof was checked for this fact.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">

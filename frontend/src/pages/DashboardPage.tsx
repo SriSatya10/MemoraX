@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   FilePlus2,
   GitFork,
   History,
+  Info,
   Loader2,
   RefreshCw,
   ShieldAlert,
@@ -28,6 +29,8 @@ import type {
   MemoryStatus,
   QuarantineItem,
 } from "@/api/types";
+import { NovaPayDemoPanel } from "@/components/demo/NovaPayDemoPanel";
+import type { AppShellOutletContext } from "@/components/layout/AppShell";
 import { StateBanner } from "@/components/shared/StateBanner";
 import {
   DecisionBadge,
@@ -51,7 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatConfidence, formatUtcTimestamp } from "@/lib/format";
+import { formatUtcTimestamp } from "@/lib/format";
 
 interface SectionState<T> {
   data: T | null;
@@ -68,49 +71,50 @@ const ALL_STATUSES: MemoryStatus[] = [
 const QUICK_ROUTES = [
   {
     title: "Memory Explorer",
-    description: "Inspect lineages, bitemporal slices, evidence, and explicit edges.",
+    description: "Browse saved facts, environments, proof, and links.",
     to: "/memories",
     icon: Database,
   },
   {
     title: "Claim Workspace",
-    description: "Extract candidate claims, simulate impact, and run 4-way triage.",
+    description: "Add a new fact, test it safely, then save it.",
     to: "/claims",
     icon: FilePlus2,
   },
   {
     title: "Impact Simulator",
-    description: "Preview downstream dependency risk before committing mutations.",
+    description: "See what else might break before changing a fact.",
     to: "/impact",
     icon: GitFork,
   },
   {
     title: "Bitemporal Timeline",
-    description: "Query World Time vs. Knowledge Time intervals.",
+    description: "Compare real-world change dates vs. when we learned them.",
     to: "/timeline",
     icon: Clock,
   },
   {
     title: "Trust Ledger",
-    description: "Inspect source provenance and independent correlation groups.",
+    description: "Check who reported a fact and spot copied rumors.",
     to: "/trust",
     icon: ShieldCheck,
   },
   {
     title: "Quarantine",
-    description: "Review quarantined claims for operator promotion or dismissal.",
+    description: "Approve or block suspicious facts waiting for review.",
     to: "/quarantine",
     icon: ShieldAlert,
   },
   {
     title: "Event History",
-    description: "Audit monotonic governance events and compensating rollbacks.",
+    description: "Full change log and safe undo (rollback) controls.",
     to: "/events",
     icon: History,
   },
 ];
 
 export function DashboardPage() {
+  const shellContext = useOutletContext<AppShellOutletContext | undefined>();
   const [loading, setLoading] = useState(true);
   const [healthState, setHealthState] = useState<SectionState<HealthResponse>>({
     data: null,
@@ -162,6 +166,13 @@ export function DashboardPage() {
     setLoading(false);
   }, []);
 
+  const handleWorkspaceUpdated = useCallback(async () => {
+    await Promise.allSettled([
+      loadDashboard(),
+      shellContext?.refreshHealth() ?? Promise.resolve(),
+    ]);
+  }, [loadDashboard, shellContext]);
+
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
@@ -174,11 +185,13 @@ export function DashboardPage() {
       quarantineState.error,
     ].filter((err): err is ApiError => err !== null);
 
-    return (
-      errors.length === 4 &&
-      errors.every((err) => err.status === null)
-    );
-  }, [healthState.error, memoriesState.error, eventsState.error, quarantineState.error]);
+    return errors.length === 4 && errors.every((err) => err.status === null);
+  }, [
+    healthState.error,
+    memoriesState.error,
+    eventsState.error,
+    quarantineState.error,
+  ]);
 
   const memoryStats = useMemo(() => {
     const records = memoriesState.data;
@@ -247,11 +260,11 @@ export function DashboardPage() {
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Governance Dashboard
+            Dashboard
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Operational overview of MemoraX bitemporal memories, deterministic
-            triage events, and quarantined claims.
+            Overview of saved facts, recent changes, and items waiting for
+            review.
           </p>
         </div>
         <Button
@@ -265,7 +278,7 @@ export function DashboardPage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          Refresh Overview
+          Refresh
         </Button>
       </div>
 
@@ -276,47 +289,93 @@ export function DashboardPage() {
           title="Backend API is unreachable"
           description={
             healthState.error?.message ||
-            "Ensure the FastAPI server is running and CORS permits this origin."
+            "Make sure the FastAPI server is running."
           }
         />
       )}
+
+      {/* Brief Plain-Language Project Explanation */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Info className="h-4 w-4 text-primary" />
+            What MemoraX Does
+          </CardTitle>
+          <CardDescription>
+            A safe, time-aware notebook for AI memory—so facts are verified,
+            separated by environment, and easy to undo without losing history.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs text-muted-foreground">
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">1. Blocks Rumors</p>
+              <p>
+                Weak or unverified claims go to Quarantine instead of
+                overwriting trusted facts.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                2. Separates Contexts
+              </p>
+              <p>
+                Rules for different places (like Production vs. Staging) stay
+                active side by side.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                3. Tracks Two Clocks
+              </p>
+              <p>
+                Remembers when a fact changed in real life vs. when the system
+                found out.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                4. Safe Undo &amp; Preview
+              </p>
+              <p>
+                Shows what depends on a fact before editing, and undoes mistakes
+                without erasing history.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>API Status</span>
+              <span>Server Status</span>
               <Activity className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-mono">
-              {loading && !healthState.data ? (
-                "Checking…"
-              ) : healthState.data ? (
-                healthState.data.status.toUpperCase()
-              ) : (
-                "Unavailable"
-              )}
+              {loading && !healthState.data
+                ? "Checking…"
+                : healthState.data
+                  ? healthState.data.status.toUpperCase()
+                  : "Unavailable"}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {healthState.data ? (
-              <div className="space-y-1">
-                <div>
-                  Persistence mode:{" "}
-                  <span className="font-mono text-foreground">
-                    {healthState.data.persistence_mode}
-                  </span>
-                </div>
-                <div>
-                  Registered sources:{" "}
-                  <span className="font-mono text-foreground tabular-nums">
-                    {healthState.data.sources_count}
-                  </span>
-                </div>
+              <div>
+                Mode:{" "}
+                <span className="font-mono text-foreground">
+                  {healthState.data.persistence_mode}
+                </span>{" "}
+                • Sources:{" "}
+                <span className="font-mono text-foreground tabular-nums">
+                  {healthState.data.sources_count}
+                </span>
               </div>
             ) : (
-              <span>{healthState.error?.message ?? "Health metrics unavailable"}</span>
+              <span>{healthState.error?.message ?? "Unavailable"}</span>
             )}
           </CardContent>
         </Card>
@@ -324,7 +383,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Stored Memory Slices</span>
+              <span>Saved Facts (Versions)</span>
               <Database className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-mono tabular-nums">
@@ -339,24 +398,18 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {memoryStats ? (
-              <div className="space-y-1">
-                <div>
-                  Distinct lineages:{" "}
-                  <span className="font-mono text-foreground tabular-nums">
-                    {memoryStats.distinctLineages}
-                  </span>
-                </div>
-                <div>
-                  Open transaction slices:{" "}
-                  <span className="font-mono text-foreground tabular-nums">
-                    {memoryStats.openTxCount}
-                  </span>
-                </div>
-              </div>
-            ) : (
               <span>
-                {memoriesState.error?.message ?? "Lineage breakdown unavailable"}
+                Topics:{" "}
+                <span className="font-mono text-foreground tabular-nums">
+                  {memoryStats.distinctLineages}
+                </span>{" "}
+                • Current:{" "}
+                <span className="font-mono text-foreground tabular-nums">
+                  {memoryStats.openTxCount}
+                </span>
               </span>
+            ) : (
+              <span>{memoriesState.error?.message ?? "Unavailable"}</span>
             )}
           </CardContent>
         </Card>
@@ -364,7 +417,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Governance Events</span>
+              <span>Change History</span>
               <History className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-mono tabular-nums">
@@ -379,14 +432,9 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {eventsState.data ? (
-              <span>
-                Append-only sequence log entries loaded:{" "}
-                <span className="font-mono text-foreground tabular-nums">
-                  {eventsState.data.length}
-                </span>
-              </span>
+              <span>Recorded audit events</span>
             ) : (
-              <span>{eventsState.error?.message ?? "Event metrics unavailable"}</span>
+              <span>{eventsState.error?.message ?? "Unavailable"}</span>
             )}
           </CardContent>
         </Card>
@@ -394,7 +442,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Quarantined Claims</span>
+              <span>Waiting Review</span>
               <ShieldAlert className="h-4 w-4 text-amber-400" />
             </CardDescription>
             <CardTitle className="text-2xl font-mono tabular-nums">
@@ -407,139 +455,92 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {quarantineStats ? (
-              <div className="space-y-1">
-                <div>
-                  Pending review:{" "}
-                  <span className="font-mono text-amber-300 tabular-nums">
-                    {quarantineStats.pendingCount}
-                  </span>
-                </div>
-                <div>
-                  Reviewed:{" "}
-                  <span className="font-mono text-foreground tabular-nums">
-                    {quarantineStats.reviewedCount}
-                  </span>
-                </div>
-              </div>
-            ) : (
               <span>
-                {quarantineState.error?.message ?? "Quarantine metrics unavailable"}
+                Pending:{" "}
+                <span className="font-mono text-amber-300 tabular-nums">
+                  {quarantineStats.pendingCount}
+                </span>{" "}
+                • Done:{" "}
+                <span className="font-mono text-foreground tabular-nums">
+                  {quarantineStats.reviewedCount}
+                </span>
               </span>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Lifecycle breakdown + system overview */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Memory Lifecycle Status Breakdown</CardTitle>
-            <CardDescription>
-              Distribution of stored bitemporal memory slices returned by{" "}
-              <code className="font-mono text-xs">GET /memories</code>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {memoriesState.error && !isOffline ? (
-              <StateBanner
-                tone="error"
-                title="Failed to load memory lifecycle breakdown"
-                description={memoriesState.error.message}
-              />
-            ) : !memoryStats ? (
-              <p className="text-sm text-muted-foreground">
-                {loading
-                  ? "Loading memory slices…"
-                  : "Memory lifecycle breakdown is currently unavailable."}
-              </p>
-            ) : memoryStats.totalSlices === 0 ? (
-              <StateBanner
-                tone="info"
-                title="No memories stored yet"
-                description="Use Claim Workspace to evaluate and ingest structured claims into the repository."
-              />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-                {ALL_STATUSES.map((status) => {
-                  const count = memoryStats.byStatus[status];
-                  const pct =
-                    memoryStats.totalSlices > 0
-                      ? ((count / memoryStats.totalSlices) * 100).toFixed(0)
-                      : "0";
-                  return (
-                    <div
-                      key={status}
-                      className="rounded-md border border-border bg-background/50 p-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <MemoryStatusBadge status={status} />
-                      </div>
-                      <div className="mt-3 flex items-baseline justify-between">
-                        <span className="text-2xl font-semibold font-mono tabular-nums">
-                          {count}
-                        </span>
-                        <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                          {pct}%
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <span>{quarantineState.error?.message ?? "Unavailable"}</span>
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Architecture Summary</CardTitle>
-            <CardDescription>
-              Deterministic memory governance lifecycle
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs leading-relaxed text-muted-foreground">
-            <p>
-              MemoraX tracks truth across{" "}
-              <span className="font-medium text-foreground">Valid Time</span>{" "}
-              (when facts hold in the world) and{" "}
-              <span className="font-medium text-foreground">
-                Transaction Time
-              </span>{" "}
-              (when MemoraX learned or corrected them).
-            </p>
-            <p>
-              Incoming claims pass through deterministic four-way triage (
-              <span className="font-mono text-foreground">
-                CREATE / UPDATE / COEXIST / REJECT
-              </span>
-              ) driven by context compatibility, independent source trust, and
-              dependency blast-radius simulation.
-            </p>
-            <p>
-              Low-trust or ambiguous claims enter{" "}
-              <span className="font-medium text-amber-300">QUARANTINED</span>{" "}
-              review instead of silently overwriting active state, and every
-              mutation is recorded in an append-only event ledger.
-            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent events + Quarantined items */}
+      {/* NovaPay Demo Seed/Reset Panel */}
+      <NovaPayDemoPanel
+        persistenceMode={healthState.data?.persistence_mode ?? null}
+        onWorkspaceUpdated={handleWorkspaceUpdated}
+      />
+
+      {/* Fact Status Breakdown */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle>Saved Facts by Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {memoriesState.error && !isOffline ? (
+            <StateBanner
+              tone="error"
+              title="Failed to load fact counts"
+              description={memoriesState.error.message}
+            />
+          ) : !memoryStats ? (
+            <p className="text-sm text-muted-foreground">
+              {loading ? "Loading…" : "Unavailable."}
+            </p>
+          ) : memoryStats.totalSlices === 0 ? (
+            <StateBanner
+              tone="info"
+              title="No facts saved yet"
+              description="Click Seed NovaPay above to load the sample story, or add a fact in Claim Workspace."
+            />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+              {ALL_STATUSES.map((status) => {
+                const count = memoryStats.byStatus[status];
+                const pct =
+                  memoryStats.totalSlices > 0
+                    ? ((count / memoryStats.totalSlices) * 100).toFixed(0)
+                    : "0";
+                return (
+                  <div
+                    key={status}
+                    className="rounded-md border border-border bg-background/50 p-3.5"
+                  >
+                    <MemoryStatusBadge status={status} />
+                    <div className="mt-3 flex items-baseline justify-between">
+                      <span className="text-2xl font-semibold font-mono tabular-nums">
+                        {count}
+                      </span>
+                      <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Recent activity + Quarantine queue */}
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
-              <CardTitle>Recent Governance Events</CardTitle>
-              <CardDescription>
-                Latest immutable events from{" "}
-                <code className="font-mono text-xs">GET /events</code>.
-              </CardDescription>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>Latest recorded changes</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/events">
-                View Ledger
+                View All
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -548,28 +549,28 @@ export function DashboardPage() {
             {eventsState.error && !isOffline ? (
               <StateBanner
                 tone="error"
-                title="Failed to load events"
+                title="Failed to load activity"
                 description={eventsState.error.message}
               />
             ) : !eventsState.data ? (
               <p className="text-sm text-muted-foreground">
-                {loading ? "Loading recent events…" : "Events unavailable."}
+                {loading ? "Loading…" : "Unavailable."}
               </p>
             ) : recentEvents.length === 0 ? (
               <StateBanner
                 tone="info"
-                title="No governance events recorded yet"
-                description="Events will appear here once claims are ingested or reviewed."
+                title="No activity yet"
+                description="Changes appear here once facts are added or reviewed."
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Seq</TableHead>
-                    <TableHead>Event Type</TableHead>
+                    <TableHead>#</TableHead>
+                    <TableHead>What Happened</TableHead>
                     <TableHead>Decision</TableHead>
-                    <TableHead>Actor &amp; Reason</TableHead>
-                    <TableHead>Created (UTC)</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Time (UTC)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -600,7 +601,7 @@ export function DashboardPage() {
                           {evt.reason}
                         </div>
                         <div className="text-[11px] text-muted-foreground font-mono">
-                          actor: {evt.actor || "system"}
+                          by: {evt.actor || "system"}
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
@@ -618,14 +619,11 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
               <CardTitle>Quarantine Queue</CardTitle>
-              <CardDescription>
-                Claims held from{" "}
-                <code className="font-mono text-xs">GET /quarantine</code>.
-              </CardDescription>
+              <CardDescription>Claims held for review</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/quarantine">
-                Queue
+                Review
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -634,27 +632,25 @@ export function DashboardPage() {
             {quarantineState.error && !isOffline ? (
               <StateBanner
                 tone="error"
-                title="Failed to load quarantine queue"
+                title="Failed to load queue"
                 description={quarantineState.error.message}
               />
             ) : !quarantineStats ? (
               <p className="text-sm text-muted-foreground">
-                {loading
-                  ? "Loading quarantine items…"
-                  : "Quarantine queue unavailable."}
+                {loading ? "Loading…" : "Unavailable."}
               </p>
             ) : quarantineStats.recentItems.length === 0 ? (
               <StateBanner
                 tone="info"
-                title="Quarantine queue is empty"
-                description="Rejected or uncorroborated claims will appear here."
+                title="Nothing in quarantine"
+                description="Blocked rumors and weak claims appear here."
               />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {quarantineStats.recentItems.map((item) => (
                   <div
                     key={item.memory.memory_id}
-                    className="rounded-md border border-border bg-background/50 p-3 space-y-1.5"
+                    className="rounded-md border border-border bg-background/50 p-3 space-y-1"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -672,12 +668,6 @@ export function DashboardPage() {
                         {item.reviewed ? "REVIEWED" : "PENDING"}
                       </Badge>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>Evidence items: {item.evidence.length}</span>
-                      <span className="font-mono tabular-nums">
-                        Conf: {formatConfidence(item.memory.confidence)}
-                      </span>
-                    </div>
                     {item.memory.rejection_reason && (
                       <p className="text-[11px] text-muted-foreground line-clamp-2">
                         {item.memory.rejection_reason}
@@ -693,11 +683,8 @@ export function DashboardPage() {
 
       {/* Quick navigation */}
       <Card>
-        <CardHeader>
-          <CardTitle>Workspaces</CardTitle>
-          <CardDescription>
-            Navigate directly to MemoraX governance views.
-          </CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle>Pages</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -709,7 +696,7 @@ export function DashboardPage() {
                   to={route.to}
                   className="group flex flex-col justify-between rounded-md border border-border bg-background/50 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-elevated"
                 >
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <Icon className="h-4 w-4 text-primary" />
                       <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />

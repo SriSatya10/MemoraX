@@ -388,26 +388,25 @@ export function ImpactDependencyGraph({
           <div>
             <CardTitle className="flex items-center gap-2">
               <GitFork className="h-4 w-4 text-primary" />
-              Dependency Impact Graph
+              Linked Facts Graph
             </CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">
-              Directional edges point from dependent to dependency (
+              Arrows point from a dependent fact to what it relies on (
               <code className="font-mono text-slate-200">
-                Dependent --[relation_type]--&gt; Dependency
+                Dependent → Dependency
               </code>
-              ); reverse traversal surfaces downstream dependents that need
-              review.
+              ) so you can see everything affected downstream.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
             <Badge variant="default" className="font-mono">
-              Target Proposal
+              Target Change
             </Badge>
             <Badge variant="quarantined" className="font-mono">
-              Direct (Hop 1)
+              Direct Link (1 Step)
             </Badge>
             <Badge variant="secondary" className="font-mono">
-              Transitive (Hop ≥ 2)
+              Indirect (2+ Steps)
             </Badge>
           </div>
         </div>
@@ -417,11 +416,11 @@ export function ImpactDependencyGraph({
         {!hasDependents && !hasUpstream && (
           <StateBanner
             tone="info"
-            title="No downstream dependents or declared dependencies impacted"
+            title="No linked facts affected"
             description={
               result.impact_report.unaffected_lineages.length > 0
-                ? `${result.impact_report.unaffected_lineages.length} downstream lineage(s) were evaluated and marked unaffected due to disjoint context or non-overlapping valid intervals.`
-                : "No registered dependency edges link to this claim in the repository."
+                ? `${result.impact_report.unaffected_lineages.length} linked fact(s) were checked and are unaffected (different scope or time).`
+                : "No linked facts are connected to this one."
             }
           />
         )}
@@ -459,7 +458,7 @@ export function ImpactDependencyGraph({
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <span className="flex items-center gap-1.5 font-semibold text-foreground">
                   <MousePointerClick className="h-4 w-4 text-primary" />
-                  Selected Node Details
+                  Selected Fact
                 </span>
                 {selectedData && (
                   <Badge variant="outline" className="font-mono text-[10px]">
@@ -470,8 +469,7 @@ export function ImpactDependencyGraph({
 
               {!selectedData ? (
                 <p className="text-muted-foreground">
-                  Click any node in the graph to inspect its impact flags,
-                  existing value, and rationale.
+                  Click any box in the graph to see why it is affected.
                 </p>
               ) : (
                 <div className="space-y-2.5">
@@ -487,7 +485,7 @@ export function ImpactDependencyGraph({
                   {selectedData.predictedIntegrity && (
                     <div className="flex items-center gap-2">
                       <span className="text-muted-foreground">
-                        Predicted Integrity:
+                        Predicted Health:
                       </span>
                       <IntegrityBadge state={selectedData.predictedIntegrity} />
                     </div>
@@ -497,7 +495,7 @@ export function ImpactDependencyGraph({
                     selectedData.impactFlags.length > 0 && (
                       <div className="space-y-1">
                         <p className="text-[11px] text-muted-foreground">
-                          Returned Impact Classifications:
+                          Impact Tags:
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {selectedData.impactFlags.map((flag) => (

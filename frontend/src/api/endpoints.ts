@@ -4,6 +4,9 @@ import type {
   BitemporalQueryResponse,
   ClaimExtractionRequest,
   ClaimExtractionResponse,
+  DemoResetResponse,
+  DemoSeedRequest,
+  DemoSeedResponse,
   EventDetailResponse,
   HealthResponse,
   IngestClaimRequest,
@@ -143,6 +146,21 @@ export async function reviewQuarantineEvidence(
     `/quarantine/${encodeURIComponent(evidenceId)}/review`,
     payload,
   );
+  return data;
+}
+
+export async function seedNovapayDemo(
+  payload: DemoSeedRequest = { max_step: 6 },
+): Promise<DemoSeedResponse> {
+  const { data } = await apiClient.post<DemoSeedResponse>(
+    "/demo/novapay/seed",
+    payload,
+  );
+  return data;
+}
+
+export async function resetDemoWorkspace(): Promise<DemoResetResponse> {
+  const { data } = await apiClient.post<DemoResetResponse>("/demo/reset");
   return data;
 }
 

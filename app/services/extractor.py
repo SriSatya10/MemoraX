@@ -72,7 +72,6 @@ class _RawExtractedCandidate(BaseModel):
     object_value: str = Field(min_length=1)
     raw_statement: str = Field(min_length=1)
     context_dimensions: list[_RawContextDimension] = Field(default_factory=list)
-    context: Optional[dict[str, list[str]]] = None
     scope_mode: ScopeMode = ScopeMode.UNSPECIFIED
     valid_from: Optional[datetime] = None
     valid_to: Optional[datetime] = None
@@ -293,10 +292,14 @@ class GeminiClaimExtractor:
         candidates: list[ExtractedClaimCandidate] = []
         top_warnings = list(raw_payload.warnings)
 
-        for raw_cand in raw_payload.candidates:
+        raw_candidates = parsed_dict.get("candidates") if isinstance(parsed_dict, dict) else None
+
+        for idx, raw_cand in enumerate(raw_payload.candidates):
             ctx_dict: dict[str, list[str]] = {}
-            if raw_cand.context:
-                ctx_dict.update(deepcopy(raw_cand.context))
+            if isinstance(raw_candidates, list) and idx < len(raw_candidates) and isinstance(raw_candidates[idx], dict):
+                legacy_ctx = raw_candidates[idx].get("context")
+                if isinstance(legacy_ctx, dict):
+                    ctx_dict.update(deepcopy(legacy_ctx))
             for dim in raw_cand.context_dimensions:
                 ctx_dict[dim.key] = list(dim.values)
 

@@ -49,8 +49,8 @@ export function TriageResultPanel({
       return (
         <StateBanner
           tone="warning"
-          title="Commit Paused — Explicit High-Impact Confirmation Required"
-          description="This mutation impacts downstream dependencies or high-criticality state. Review the blast radius below and enable confirm_high_impact before committing."
+          title="Paused — Confirmation Needed"
+          description="This change affects important or linked facts. Review what is affected below and check confirm_high_impact before saving."
         />
       );
     }
@@ -59,8 +59,8 @@ export function TriageResultPanel({
       return (
         <StateBanner
           tone="info"
-          title="Simulation Preview Only (Not Committed)"
-          description="Returned by dry-run triage simulation. Zero memory slices, edges, or events were written to the repository."
+          title="Preview Only (Not Saved)"
+          description="This is a dry run. Nothing was saved or changed."
         />
       );
     }
@@ -69,8 +69,8 @@ export function TriageResultPanel({
       return (
         <StateBanner
           tone="warning"
-          title="Claim Evaluated: REJECT — Held in Quarantine"
-          description="The incoming claim did not pass trust or context requirements and was committed as QUARANTINED rather than altering active truth."
+          title="Decision: REJECT — Saved to Review Queue"
+          description="This claim did not pass the trust check. It was placed in Quarantine instead of changing active facts."
         />
       );
     }
@@ -78,8 +78,8 @@ export function TriageResultPanel({
     return (
       <StateBanner
         tone="success"
-        title={`Claim Committed (${result.decision})`}
-        description="The deterministic triage engine committed this change and recorded an immutable governance event."
+        title={`Saved (${result.decision})`}
+        description="The check passed, saved this update, and logged it to history."
       />
     );
   })();
@@ -91,19 +91,18 @@ export function TriageResultPanel({
           <div>
             <CardTitle>
               {mode === "simulation" && !result.committed
-                ? "Simulation Preview Result"
-                : "Ingestion & Triage Outcome"}
+                ? "Preview Result"
+                : "Check & Save Outcome"}
             </CardTitle>
             <CardDescription>
-              Deterministic evaluation trace separating ingestion decision from
-              resulting memory lifecycle status.
+              Shows whether the update was accepted, held for review, or rejected.
             </CardDescription>
           </div>
           <Badge
             variant={result.committed ? "active" : "outline"}
             className="font-mono"
           >
-            {result.committed ? "COMMITTED" : "NOT COMMITTED"}
+            {result.committed ? "SAVED" : "NOT SAVED"}
           </Badge>
         </div>
       </CardHeader>
@@ -114,8 +113,7 @@ export function TriageResultPanel({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
             <span className="flex items-center gap-2 text-amber-200">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              Confirming high impact unlocks commit on your next explicit
-              Ingest submission.
+              Check confirm_high_impact below to allow saving on your next submit.
             </span>
             <Button
               type="button"
@@ -123,7 +121,7 @@ export function TriageResultPanel({
               variant="secondary"
               onClick={onEnableHighImpactConfirm}
             >
-              Check confirm_high_impact
+              Allow High-Impact Save
             </Button>
           </div>
         )}
@@ -132,19 +130,19 @@ export function TriageResultPanel({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Ingestion Decision
+              Decision
             </p>
             <DecisionBadge decision={result.decision} />
           </div>
           <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Resulting Lifecycle Status
+              Saved Status
             </p>
             <MemoryStatusBadge status={result.resulting_status} />
           </div>
           <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Effective Trust / Existing
+              Trust Score (New vs Current)
             </p>
             <p className="font-mono text-xs text-foreground tabular-nums">
               {formatConfidence(result.explanation.new_confidence)}
@@ -156,7 +154,7 @@ export function TriageResultPanel({
           </div>
           <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Blast Radius Risk
+              Impact Risk
             </p>
             <RiskBadge risk={result.impact_report.risk_level} />
           </div>
@@ -166,7 +164,7 @@ export function TriageResultPanel({
         <div className="rounded-md border border-border bg-background/50 p-4 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground">
-              Triage &amp; Context Reasoning
+              Why It Decided This
             </span>
             <div className="flex flex-wrap gap-1.5">
               {result.explanation.context_relation && (
@@ -209,11 +207,11 @@ export function TriageResultPanel({
         <div className="rounded-md border border-border bg-background/50 p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground">
-              Dependency Impact Assessment
+              Affected Linked Facts
             </span>
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
               <span>Direct: {result.impact_report.direct_count}</span>
-              <span>Transitive: {result.impact_report.transitive_count}</span>
+              <span>Indirect: {result.impact_report.transitive_count}</span>
               {result.impact_report.heuristic_risk_score !== null &&
                 result.impact_report.heuristic_risk_score !== undefined && (
                   <span>
@@ -236,17 +234,17 @@ export function TriageResultPanel({
 
           {result.impact_report.impacted_memories.length === 0 ? (
             <p className="text-muted-foreground">
-              No downstream dependent memories are flagged as impacted.
+              No linked facts would be affected by this change.
             </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Dependent</TableHead>
+                  <TableHead>Affected Fact</TableHead>
                   <TableHead>Current Value</TableHead>
-                  <TableHead>Hop / Edge</TableHead>
-                  <TableHead>Predicted Integrity</TableHead>
-                  <TableHead>Classification</TableHead>
+                  <TableHead>Distance / Link</TableHead>
+                  <TableHead>Predicted Health</TableHead>
+                  <TableHead>Impact Type</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

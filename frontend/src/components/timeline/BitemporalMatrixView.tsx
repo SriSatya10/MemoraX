@@ -163,8 +163,8 @@ export function BitemporalMatrixView({
     return (
       <StateBanner
         tone="info"
-        title="No bitemporal slices returned"
-        description={`Lineage ${lineageId} currently has no revision records.`}
+        title="No versions yet"
+        description={`Fact ${lineageId} has no saved versions yet.`}
       />
     );
   }
@@ -179,21 +179,14 @@ export function BitemporalMatrixView({
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <CalendarClock className="h-4 w-4 text-primary" />
-                  Bitemporal Coordinate Plane (World Time × Knowledge Time)
+                  Two-Clock Timeline Map (World Time × Knowledge Time)
                 </CardTitle>
                 <CardDescription>
-                  Each slice spans a half-open rectangle{" "}
-                  <code className="font-mono text-xs">
-                    [valid_from, valid_to) × [tx_from, tx_to)
-                  </code>
-                  . Dashed borders extending into the{" "}
-                  <code className="font-mono text-xs">+∞ Open</code> band
-                  represent unbounded (<code className="font-mono">null</code>)
-                  upper bounds.
+                  Each box shows when a value was true in reality (left-to-right) and when the AI believed it (bottom-to-top). Dashed edges mean still ongoing.
                 </CardDescription>
               </div>
               <Badge variant="outline" className="font-mono">
-                {revisions.length} revision slice(s)
+                {revisions.length} version(s)
               </Badge>
             </div>
           </CardHeader>
@@ -284,7 +277,7 @@ export function BitemporalMatrixView({
                   fontWeight={600}
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  +∞ (Open Tx)
+                  +∞ (Still Believed)
                 </text>
                 <text
                   x={chart.openRightX}
@@ -295,7 +288,7 @@ export function BitemporalMatrixView({
                   fontWeight={600}
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  +∞ (Open Valid)
+                  +∞ (Still True)
                 </text>
 
                 {/* Axis Titles */}
@@ -307,7 +300,7 @@ export function BitemporalMatrixView({
                   fontSize={11}
                   fontWeight={600}
                 >
-                  World Time [valid_from, valid_to) — Reality
+                  World Time — When True in Reality
                 </text>
                 <text
                   x={16}
@@ -318,7 +311,7 @@ export function BitemporalMatrixView({
                   fontWeight={600}
                   transform={`rotate(-90 16 ${chart.padTop + chart.boundedHeight / 2})`}
                 >
-                  Knowledge Time [tx_from, tx_to) — Belief
+                  Knowledge Time — When AI Believed It
                 </text>
 
                 {/* Slice Rectangles */}
@@ -445,12 +438,10 @@ export function BitemporalMatrixView({
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Clock className="h-4 w-4 text-primary" />
-              Separate World Time vs. Knowledge Time Intervals
+              All Versions &amp; Time Windows
             </CardTitle>
             <CardDescription>
-              Half-open <code className="font-mono">[start, end)</code>{" "}
-              coordinates per stored slice. Null upper bounds remain
-              open-ended.
+              Click any version to highlight it on the map above.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -501,18 +492,18 @@ export function BitemporalMatrixView({
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">
-              Lineage Governance Events ({events.length})
+              Change Log ({events.length})
             </CardTitle>
             <CardDescription>
-              Ordered append-only transitions recording how knowledge evolved.
+              Step-by-step record of how this fact changed (oldest versions are kept).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
             {events.length === 0 ? (
               <StateBanner
                 tone="info"
-                title="No governance events returned"
-                description="This lineage has no recorded ledger events."
+                title="No history yet"
+                description="No change events are recorded for this fact."
               />
             ) : (
               events.map((evt) => (

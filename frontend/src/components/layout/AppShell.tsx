@@ -38,6 +38,10 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Event History", to: "/events", icon: History },
 ];
 
+export interface AppShellOutletContext {
+  refreshHealth: () => Promise<void>;
+}
+
 type ConnectionState = "checking" | "connected" | "offline";
 
 export function AppShell() {
@@ -148,7 +152,7 @@ export function AppShell() {
         </div>
         {navContent}
         <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <div className="font-mono">MemoraX Governance UI</div>
+          <div className="font-mono">MemoraX</div>
         </div>
       </aside>
 
@@ -197,12 +201,10 @@ export function AppShell() {
             <div className="flex min-w-0 items-baseline gap-2.5">
               <h1 className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
                 <span className="sm:hidden">MemoraX</span>
-                <span className="hidden sm:inline">
-                  MemoraX Memory Governance Console
-                </span>
+                <span className="hidden sm:inline">MemoraX</span>
               </h1>
               <span className="hidden text-xs text-muted-foreground md:inline">
-                Bitemporal Truth &amp; Provenance Ledger
+                Safe, Auditable AI Memory
               </span>
             </div>
           </div>
@@ -228,7 +230,7 @@ export function AppShell() {
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="mx-auto max-w-7xl">
-            <Outlet />
+            <Outlet context={{ refreshHealth } satisfies AppShellOutletContext} />
           </div>
         </main>
       </div>
