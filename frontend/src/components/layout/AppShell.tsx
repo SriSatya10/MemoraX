@@ -107,7 +107,10 @@ export function AppShell() {
   })();
 
   const navContent = (
-    <nav className="flex flex-1 flex-col gap-1 px-3 py-4" aria-label="Primary">
+    <nav
+      className="flex flex-1 flex-col justify-between gap-1.5 overflow-y-auto px-3 py-3"
+      aria-label="Primary"
+    >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         return (
@@ -118,7 +121,7 @@ export function AppShell() {
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) =>
               cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "flex w-full flex-1 min-h-10 items-center justify-start gap-3 rounded-md px-3 text-sm font-medium transition-colors",
                 isActive
                   ? "bg-primary/15 text-primary border border-primary/30"
                   : "text-muted-foreground hover:bg-surface-elevated hover:text-foreground border border-transparent",
@@ -126,7 +129,7 @@ export function AppShell() {
             }
           >
             <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
+            <span className="truncate">{item.label}</span>
           </NavLink>
         );
       })}
@@ -136,8 +139,8 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:flex">
-        <div className="flex h-14 items-center gap-2.5 border-b border-border px-5">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen">
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-6">
           <div className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/40 bg-primary/15 text-primary font-mono text-xs font-bold">
             MX
           </div>
@@ -151,7 +154,7 @@ export function AppShell() {
           </div>
         </div>
         {navContent}
-        <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+        <div className="shrink-0 border-t border-border px-6 py-3 text-xs text-muted-foreground">
           <div className="font-mono">MemoraX</div>
         </div>
       </aside>
@@ -163,8 +166,8 @@ export function AppShell() {
             className="fixed inset-0 bg-slate-950/75"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-50 flex w-64 flex-col border-r border-border bg-surface">
-            <div className="flex h-14 items-center justify-between border-b border-border px-4">
+          <aside className="relative z-50 flex h-full w-64 flex-col border-r border-border bg-surface">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-6">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/40 bg-primary/15 text-primary font-mono text-xs font-bold">
                   MX

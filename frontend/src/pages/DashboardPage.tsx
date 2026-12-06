@@ -346,6 +346,39 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
+      {/* Quick navigation */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle>Pages</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {QUICK_ROUTES.map((route) => {
+              const Icon = route.icon;
+              return (
+                <Link
+                  key={route.to}
+                  to={route.to}
+                  className="group flex flex-col justify-between rounded-md border border-border bg-background/50 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-elevated"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center">
+                      <Icon className="h-4 w-4 text-primary" />
+                    </div>
+                    <p className="text-sm font-medium text-foreground">
+                      {route.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {route.description}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
@@ -680,40 +713,6 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Quick navigation */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Pages</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {QUICK_ROUTES.map((route) => {
-              const Icon = route.icon;
-              return (
-                <Link
-                  key={route.to}
-                  to={route.to}
-                  className="group flex flex-col justify-between rounded-md border border-border bg-background/50 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-elevated"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Icon className="h-4 w-4 text-primary" />
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </div>
-                    <p className="text-sm font-medium text-foreground">
-                      {route.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {route.description}
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
