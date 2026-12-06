@@ -41,6 +41,7 @@ import {
   INITIAL_EDITOR_STATE,
   isValidUtcIsoTimestamp,
   makeRowId,
+  REGISTERED_SOURCE_EXAMPLES,
   validateAndBuildIngestRequest,
   type EditorFormState,
 } from "@/lib/claimForm";
@@ -132,8 +133,12 @@ export function ClaimWorkspacePage() {
       })),
       source_name:
         prev.source_name ||
-        candidate.source_attribution ||
+        (candidate.source_attribution &&
+        REGISTERED_SOURCE_EXAMPLES.includes(candidate.source_attribution)
+          ? candidate.source_attribution
+          : "") ||
         sourceHint.trim() ||
+        candidate.source_attribution ||
         "",
       evidence_raw_text: candidate.evidence_span || c.raw_statement,
     }));

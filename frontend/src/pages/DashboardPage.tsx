@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
@@ -29,8 +29,6 @@ import type {
   MemoryStatus,
   QuarantineItem,
 } from "@/api/types";
-import { NovaPayDemoPanel } from "@/components/demo/NovaPayDemoPanel";
-import type { AppShellOutletContext } from "@/components/layout/AppShell";
 import { StateBanner } from "@/components/shared/StateBanner";
 import {
   DecisionBadge,
@@ -114,7 +112,6 @@ const QUICK_ROUTES = [
 ];
 
 export function DashboardPage() {
-  const shellContext = useOutletContext<AppShellOutletContext | undefined>();
   const [loading, setLoading] = useState(true);
   const [healthState, setHealthState] = useState<SectionState<HealthResponse>>({
     data: null,
@@ -165,13 +162,6 @@ export function DashboardPage() {
     );
     setLoading(false);
   }, []);
-
-  const handleWorkspaceUpdated = useCallback(async () => {
-    await Promise.allSettled([
-      loadDashboard(),
-      shellContext?.refreshHealth() ?? Promise.resolve(),
-    ]);
-  }, [loadDashboard, shellContext]);
 
   useEffect(() => {
     void loadDashboard();
@@ -505,12 +495,6 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* NovaPay Demo Seed/Reset Panel */}
-      <NovaPayDemoPanel
-        persistenceMode={healthState.data?.persistence_mode ?? null}
-        onWorkspaceUpdated={handleWorkspaceUpdated}
-      />
-
       {/* Fact Status Breakdown */}
       <Card>
         <CardHeader className="pb-3">
@@ -531,7 +515,7 @@ export function DashboardPage() {
             <StateBanner
               tone="info"
               title="No facts saved yet"
-              description="Click Seed NovaPay above to load the sample story, or add a fact in Claim Workspace."
+              description="Add a fact in Claim Workspace or seed the database to populate facts."
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
