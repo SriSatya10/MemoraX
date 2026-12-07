@@ -137,6 +137,12 @@ class TemporalEngine:
 
             if ctx_cmp.relation == ContextRelation.DISJOINT:
                 continue
+            if (
+                ctx_cmp.sub_relation == "GLOBAL_VS_SPECIFIC"
+                and existing_env.scope_mode == ScopeMode.GLOBAL_WILDCARD
+                and incoming_env.scope_mode == ScopeMode.EXPLICIT
+            ):
+                continue
             if ctx_cmp.relation == ContextRelation.UNKNOWN:
                 raise TemporalConflictError(
                     f"Ambiguous context cannot be treated as disjoint during temporal overlap: {ctx_cmp.detail}"
