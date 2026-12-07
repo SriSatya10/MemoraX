@@ -531,3 +531,101 @@ class ClaimExtractionResponse(BaseModel):
     input_length: int
     committed: Literal[False] = False
 
+
+class ProvenanceSummary(BaseModel):
+    """Compact provenance metadata attached to a retrieved memory or conflict."""
+
+    source_names: list[str] = Field(default_factory=list)
+    independent_groups_count: int = 0
+    total_evidence_count: int = 0
+    correlated_duplicate_detected: bool = False
+
+
+class DependencyCounts(BaseModel):
+    """Inbound and outbound dependency edge counts for a memory lineage."""
+
+    depends_on_count: int = 0
+    dependents_count: int = 0
+
+
+class RetrievedMemoryItem(BaseModel):
+    """Context-aware retrieved answer or historical slice with explainable ranking."""
+
+    memory_id: UUID
+    lineage_id: UUID
+    subject: str
+    predicate: str
+    value: str
+    raw_statement: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    valid_from: datetime
+    valid_to: Optional[datetime] = None
+    tx_from: datetime
+    tx_to: Optional[datetime] = None
+    context: dict[str, list[str]] = Field(default_factory=dict)
+    scope_mode: ScopeMode
+    status: MemoryStatus
+    integrity_state: IntegrityState = IntegrityState.VALID
+    needs_review: bool = False
+    stale_dependency_warning: Optional[str] = None
+    provenance: ProvenanceSummary
+    dependency_counts: DependencyCounts
+    why_ranked: str
+
+
+class RetrievedConflictItem(BaseModel):
+    """Quarantined or rejected conflicting claim matching the retrieved topic."""
+
+    memory_id: UUID
+    lineage_id: UUID
+    subject: str
+    predicate: str
+    value: str
+    raw_statement: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    valid_from: datetime
+    valid_to: Optional[datetime] = None
+    context: dict[str, list[str]] = Field(default_factory=dict)
+    scope_mode: ScopeMode
+    status: MemoryStatus
+    rejection_reason: Optional[str] = None
+    provenance: ProvenanceSummary
+    dependency_counts: DependencyCounts
+    why_ranked: str
+
+
+class RetrieveRequest(BaseModel):
+    """Context-aware and bitemporal retrieval query."""
+
+    query: Optional[str] = None
+    subject: Optional[str] = None
+    predicate: Optional[str] = None
+    context: Optional[dict[str, list[str]]] = None
+    as_of: Optional[datetime] = None
+    knowledge_time: Optional[datetime] = None
+    include_historical: bool = False
+    include_conflicts: bool = True
+    top_k: int = Field(default=10, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def validate_utc(self) -> "RetrieveRequest":
+        if self.as_of is not None:
+            self.as_of = ensure_utc(self.as_of)
+        if self.knowledge_time is not None:
+            self.knowledge_time = ensure_utc(self.knowledge_time)
+        return self
+
+
+class RetrieveResponse(BaseModel):
+    """Structured retrieval result separating current answers, history, and conflicts."""
+
+    as_of: datetime
+    knowledge_time: datetime
+    resolved_subject: Optional[str] = None
+    resolved_predicate: Optional[str] = None
+    resolved_context: Optional[dict[str, list[str]]] = None
+    answers: list[RetrievedMemoryItem] = Field(default_factory=list)
+    historical: list[RetrievedMemoryItem] = Field(default_factory=list)
+    conflicts: list[RetrievedConflictItem] = Field(default_factory=list)
+
+

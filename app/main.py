@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import build_container, require_authenticated_user
-from app.api.routes import auth, claims, demo, events, health, memories, quarantine
+from app.api.routes import auth, claims, demo, events, health, memories, quarantine, retrieve
 from app.config import get_settings
 from app.repositories.base import MemoryRepository, RepositoryError
 from app.services.auth import GoogleTokenVerifier
@@ -133,6 +133,7 @@ def create_app(
     application.include_router(memories.router, dependencies=auth_guard)
     application.include_router(events.router, dependencies=auth_guard)
     application.include_router(quarantine.router, dependencies=auth_guard)
+    application.include_router(retrieve.router, dependencies=auth_guard)
     application.include_router(demo.router, dependencies=auth_guard)
 
     return application

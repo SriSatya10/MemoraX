@@ -23,6 +23,7 @@ from app.services.event_ledger import EventLedger
 from app.services.extractor import ClaimExtractor, GeminiClaimExtractor
 from app.services.impact_simulator import DependencyImpactSimulator
 from app.services.quarantine_service import QuarantineService
+from app.services.retrieval_service import RetrievalService
 from app.services.temporal_engine import TemporalEngine
 from app.services.triage_kernel import TriageKernel
 
@@ -50,6 +51,7 @@ class MemoraXContainer:
     kernel: TriageKernel
     quarantine: QuarantineService
     extractor: ClaimExtractor
+    retrieval: Optional[RetrievalService] = None
 
 
 def build_container(
@@ -72,6 +74,7 @@ def build_container(
     kernel = TriageKernel(repository, temporal=temporal, simulator=simulator, ledger=ledger)
     quarantine = QuarantineService(repository, kernel=kernel, ledger=ledger)
     claim_extractor: ClaimExtractor = extractor or GeminiClaimExtractor()
+    retrieval = RetrievalService(repository)
     return MemoraXContainer(
         repo=repository,
         temporal=temporal,
@@ -80,6 +83,7 @@ def build_container(
         kernel=kernel,
         quarantine=quarantine,
         extractor=claim_extractor,
+        retrieval=retrieval,
     )
 
 
@@ -119,6 +123,11 @@ def get_quarantine_service(request: Request) -> QuarantineService:
 
 def get_claim_extractor(request: Request) -> ClaimExtractor:
     return get_container(request).extractor
+
+
+def get_retrieval_service(request: Request) -> RetrievalService:
+    container = get_container(request)
+    return container.retrieval or RetrievalService(container.repo)
 
 
 def require_authenticated_user(

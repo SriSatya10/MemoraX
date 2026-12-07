@@ -397,6 +397,83 @@ export interface AuthUser {
   picture?: string | null;
 }
 
+export interface ProvenanceSummary {
+  source_names: string[];
+  independent_groups_count: number;
+  total_evidence_count: number;
+  correlated_duplicate_detected: boolean;
+}
+
+export interface DependencyCounts {
+  depends_on_count: number;
+  dependents_count: number;
+}
+
+export interface RetrievedMemoryItem {
+  memory_id: string;
+  lineage_id: string;
+  subject: string;
+  predicate: string;
+  value: string;
+  raw_statement: string;
+  confidence: number;
+  valid_from: string;
+  valid_to?: string | null;
+  tx_from: string;
+  tx_to?: string | null;
+  context: ContextMap;
+  scope_mode: ScopeMode;
+  status: MemoryStatus;
+  integrity_state: IntegrityState;
+  needs_review?: boolean;
+  stale_dependency_warning?: string | null;
+  provenance: ProvenanceSummary;
+  dependency_counts: DependencyCounts;
+  why_ranked: string;
+}
+
+export interface RetrievedConflictItem {
+  memory_id: string;
+  lineage_id: string;
+  subject: string;
+  predicate: string;
+  value: string;
+  raw_statement: string;
+  confidence: number;
+  valid_from: string;
+  valid_to?: string | null;
+  context: ContextMap;
+  scope_mode: ScopeMode;
+  status: MemoryStatus;
+  rejection_reason?: string | null;
+  provenance: ProvenanceSummary;
+  dependency_counts: DependencyCounts;
+  why_ranked: string;
+}
+
+export interface RetrieveRequest {
+  query?: string | null;
+  subject?: string | null;
+  predicate?: string | null;
+  context?: ContextMap | null;
+  as_of?: string | null;
+  knowledge_time?: string | null;
+  include_historical?: boolean;
+  include_conflicts?: boolean;
+  top_k?: number;
+}
+
+export interface RetrieveResponse {
+  as_of: string;
+  knowledge_time: string;
+  resolved_subject?: string | null;
+  resolved_predicate?: string | null;
+  resolved_context?: ContextMap | null;
+  answers: RetrievedMemoryItem[];
+  historical: RetrievedMemoryItem[];
+  conflicts: RetrievedConflictItem[];
+}
+
 export interface AuthConfigResponse {
   auth_enabled: boolean;
   google_client_id?: string | null;
