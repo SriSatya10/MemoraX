@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-memorax_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-memorax_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-memorax}
+    ports:
+      - "5432:5432"
+    volumes:
+      - memorax_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-memorax_app} -d ${POSTGRES_DB:-memorax}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      REPOSITORY_BACKEND: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-memorax_app}:${POSTGRES_PASSWORD:-memorax_dev_password}@postgres:5432/${POSTGRES_DB:-memorax}
+      DEMO_MODE_ENABLED: "false"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_AUTH_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
+      ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    command: >
+      sh -c "python -m app.db.migrate && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  memorax_pgdata:

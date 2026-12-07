@@ -1,91 +1,141 @@
 # MemoraX
 
-**A safe, time-aware memory layer for AI.**
+**AI memory that knows what's still true.**
 
-AI agents often overwrite old facts when they hear something new — even if the source is an unverified chat message, applies to a different environment (like Staging vs. Production), or breaks other connected systems. **MemoraX** checks every new fact before saving it, separates environments, tracks when things changed in the real world vs. when the AI learned them, and lets you undo mistakes without deleting history.
-
----
-
-## ⭐ Key Highlights
-
-* **Rumors don't overwrite truth:** Weak or unverified claims go to **Quarantine** for human review instead of corrupting active facts.
-* **Two Clocks (Bitemporal History):** Remembers both **when a fact was true in real life** and **when the AI learned it** — great for retroactive audits.
-* **Safe Undo (Rollback):** Undoes bad updates cleanly while keeping a permanent, tamper-proof audit log.
-* **Impact Preview Before Saving:** Shows which connected systems depend on a fact *before* you commit a change.
-* **AI Extraction stays read-only:** Gemini helps turn messy text into structured facts, while deterministic rules decide what actually gets saved.
+When new information conflicts with older knowledge, MemoraX deterministically decides whether to **replace** (`UPDATE`), **modify** (`MODIFY`), **keep both** (`COEXIST`), or **reject** (`REJECT` -> Quarantine) — while tracking real-world validity vs. AI knowledge time, flagging downstream dependencies, and keeping an append-only audit log with safe rollback.
 
 ---
 
-## ✨ Features
+## Problem Statement → Feature Mapping
 
-* **Dashboard:** Plain-English overview, quick navigation, live database counts, recent activity, and items waiting for review.
-* **Claim Workspace:** Paste notes for optional Gemini AI extraction, preview the outcome safely (dry run), and save verified facts.
-* **Memory Explorer:** Browse stored facts, versions, proof records, history, and dependency links.
-* **Impact Simulator:** Interactive dependency graph showing what else might break before changing a fact.
-* **Bitemporal Timeline:** Visual two-clock chart + time-travel search across any pair of real-world and knowledge dates.
-* **Trust Ledger:** Proof breakdown that spots repeated/forwarded rumors (`CORRELATED`) vs. truly independent evidence.
-* **Quarantine Review:** Approve (`PROMOTE`) or reject (`DISMISS`) held claims with full audit notes.
-* **Event History & Undo:** Complete append-only change log with one-click dry-run and safe rollback.
-
----
-
-## 🛠️ Technologies Used
-
-* **Backend:** Python 3.11+, FastAPI, Uvicorn, Pydantic v2, NetworkX
-* **Database:** PostgreSQL 18 (`psycopg3` + `psycopg-pool`), plus an optional In-Memory mode
-* **AI Extraction:** Google Gemini (`google-genai`, `gemini-3.5-flash-lite`)
-* **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, React Router, Axios, `@xyflow/react`
-* **Testing:** Pytest
+| Hackathon Requirement | MemoraX Implementation | Primary Source File(s) |
+| --- | --- | --- |
+| **Memory Graph** | Directed dependency DAG (`DEPENDS_ON`, `DERIVED_FROM`, `VALIDATES`) with cycle rejection & blast-radius traversal | [impact_simulator.py](app/services/impact_simulator.py), [ImpactDependencyGraph.tsx](frontend/src/components/impact/ImpactDependencyGraph.tsx) |
+| **Contradiction Engine** | Deterministic 5-way engine (`CREATE`, `UPDATE`, `MODIFY` refinement/additive, `COEXIST`, `REJECT`) | [triage_kernel.py](app/services/triage_kernel.py), [predicate_registry.json](config/predicate_registry.json) |
+| **Canonicalization** | Subject & predicate normalization + alias unification prior to conflict lookup | [canonicalizer.py](app/services/canonicalizer.py), [entity_aliases.json](config/entity_aliases.json) |
+| **Temporal Reasoning** | Dual-clock bitemporal intervals (`valid_from/to` × `tx_from/to`) & Knowledge Lag diffing | [temporal_engine.py](app/services/temporal_engine.py), [BitemporalMatrixView.tsx](frontend/src/components/timeline/BitemporalMatrixView.tsx) |
+| **Provenance Tracker** | Append-only evidence records, correlation group deduplication, independent group counts | [trust_engine.py](app/services/trust_engine.py), [TrustLedgerPage.tsx](frontend/src/pages/TrustLedgerPage.tsx) |
+| **Confidence & Trust Gating** | Illustrative source priors × evidence type weights, high-impact verification gate, optional noisy-OR | [trust_engine.py](app/services/trust_engine.py), [QuarantinePage.tsx](frontend/src/pages/QuarantinePage.tsx) |
+| **Context Isolation** | 3-way scope classifier (`DISJOINT` / `OVERLAPPING` / `UNKNOWN`) preventing prod/staging leakage | [context_engine.py](app/services/context_engine.py), [context_taxonomy.json](config/context_taxonomy.json) |
+| **Dependency Cascade** | Post-commit `NEEDS_REVIEW` cascade + `DEPENDENCY_FLAGGED` ledger events + rollback cleanup | [triage_kernel.py](app/services/triage_kernel.py), [event_ledger.py](app/services/event_ledger.py) |
+| **Context-Aware Retrieval** | `POST /retrieve` returning ranked current answers, history, conflicts, provenance & `stale_dependency` | [retrieval_service.py](app/services/retrieval_service.py), [AskPage.tsx](frontend/src/pages/AskPage.tsx) |
+| **Conflicting-Info Demos** | 10-step **Server A Python** conflict walkthrough (`POST /demo/python/seed`) + **NovaPay** scenario | [server_python_demo.py](app/scenarios/server_python_demo.py), [DemoPage.tsx](frontend/src/pages/DemoPage.tsx) |
 
 ---
 
-## 🚀 Steps to Run
+## Ingestion & Governance Pipeline
 
-### 1. Set Up `.env`
-Copy `.env.example` to `.env` in `D:\MemoraX` and fill in your local values:
-```env
-REPOSITORY_BACKEND=postgres
-DATABASE_URL=postgresql://memorax_app:<YOUR_PASSWORD>@localhost:5432/memorax
-GEMINI_API_KEY=<YOUR_GEMINI_API_KEY>
-GEMINI_MODEL=gemini-3.5-flash-lite
+```mermaid
+flowchart LR
+    A["1. Read-Only Extraction (Optional Gemini / Manual)"] --> B["2. Canonicalize Subject & Predicate"]
+    B --> C["3. Classify Context (DISJOINT / OVERLAPPING / UNKNOWN)"]
+    C --> D["4. Trust Gate & Correlated-Duplicate Check"]
+    D -->|"REJECT"| Q["Quarantine (Needs Review)"]
+    D -->|"CREATE / COEXIST / UPDATE / MODIFY"| E["5. Read-Only Impact Preview"]
+    E --> F["6. Bitemporal Slice Write & Cascade Flags"]
+    F --> G["7. Append-Only Event Ledger (Safe Rollback)"]
 ```
-*(No PostgreSQL? Set `REPOSITORY_BACKEND=in_memory` and `DEMO_MODE_ENABLED=true` to run without a database.)*
 
-### 2. Install Dependencies
+---
+
+## Evaluation Results
+
+Evaluated offline across **32 labeled multi-step conflict cases** in [conflict_cases.json](eval/conflict_cases.json) via [`eval/run_eval.py`](eval/run_eval.py) (see [EVAL_RESULTS.md](EVAL_RESULTS.md)):
+
+| Decision | Cases | Precision | Recall |
+| --- | ---: | ---: | ---: |
+| `CREATE` | 3 | 100.0% | 100.0% |
+| `UPDATE` (Replace / Retroactive) | 7 | 100.0% | 100.0% |
+| `MODIFY` (`REFINEMENT` & `ADDITIVE`) | 7 | 100.0% | 100.0% |
+| `COEXIST` (Disjoint Context / Scoped Override) | 5 | 100.0% | 100.0% |
+| `REJECT` (Low Trust / Correlated / Ambiguous) | 10 | 100.0% | 100.0% |
+| **Overall Accuracy** | **32 / 32** | **100.0%** | — |
+
+---
+
+## 60-Second Quick Start
+
+### Option A: One-Command Docker Demo *(No API keys or database setup needed)*
+
+```bash
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Then open **`http://localhost:5173`** and click **Watch the 60-second demo**.
+
+### Option B: Local Development (macOS / Linux & Windows PowerShell)
+
+#### 1. Install Dependencies
+
+**macOS / Linux:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd frontend && npm install && cd ..
+```
+
+**Windows (PowerShell):**
 ```powershell
-# Backend (inside D:\MemoraX)
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# Frontend
-cd D:\MemoraX\frontend
+cd frontend
 npm install
+cd ..
 ```
 
-### 3. Prepare PostgreSQL & Load Sample Data *(skip if using `in_memory`)*
-In pgAdmin (on database `memorax` as `postgres`), enable `uuid-ossp` once:
-```sql
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-```
-Then run migrations and seed the built-in **NovaPay** sample scenario:
-```powershell
-cd D:\MemoraX
-.\.venv\Scripts\python.exe -m app.db.migrate
-$env:EVALUATOR_SEED_ALLOWED='true'; .\.venv\Scripts\python.exe -m app.db.seed_evaluator
+#### 2. Run in In-Memory Demo Mode (Fastest, Zero Postgres Needed)
+
+**macOS / Linux (`make`):**
+```bash
+make test    # run all backend tests
+make eval    # run 32-case conflict evaluation benchmark -> EVAL_RESULTS.md
 ```
 
-### 4. Start the Backend (Terminal 1)
+Or launch backend + frontend locally:
+
+**Terminal 1 (Backend):**
+```bash
+# macOS / Linux
+REPOSITORY_BACKEND=in_memory DEMO_MODE_ENABLED=true uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 ```powershell
-cd D:\MemoraX
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+# Windows PowerShell
+$env:REPOSITORY_BACKEND='in_memory'; $env:DEMO_MODE_ENABLED='true'; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 5. Start the Frontend (Terminal 2)
-```powershell
-cd D:\MemoraX\frontend
+**Terminal 2 (Frontend):**
+```bash
+cd frontend
 npm run dev
 ```
 
-### 6. Open the App
-* **Web App:** `http://127.0.0.1:5173/`
-* **API Docs (Swagger):** `http://127.0.0.1:8000/docs`
+Open **`http://127.0.0.1:5173/`** (API docs at `http://127.0.0.1:8000/docs`).
+
+### Option C: Full PostgreSQL Stack via Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Runs PostgreSQL 16, applies SQL migrations (`app/db/migrations/001`–`005`), starts FastAPI on `:8000`, and serves the frontend on `:5173`.
+
+---
+
+## Design Decisions
+
+1. **Why Deterministic Triage Instead of Letting an LLM Decide?**
+   LLMs (optional Gemini in [extractor.py](app/services/extractor.py)) are strictly read-only text parsers. Every `CREATE`, `UPDATE`, `MODIFY`, `COEXIST`, and `REJECT` decision is computed deterministically in [`TriageKernel`](app/services/triage_kernel.py) from configurable source priors, predicate cardinality, and context rules — guaranteeing auditability, zero hallucinated overwrites, and full offline functionality without paid API calls.
+2. **Why Bitemporal Intervals (`valid_time` × `tx_time`)?**
+   Real systems discover facts late (e.g., an audit reveals a Python migration happened two days earlier). Half-open `[valid_from, valid_to)` × `[tx_from, tx_to)` slices let operators time-travel across *what was true* vs. *what the AI knew at the time* (`compare_knowledge_lag`) without mutating historical snapshots.
+3. **Why Quarantine Instead of Silent Drop or Blind Overwrite?**
+   Unverified chat rumors, correlated forwards, and context-ambiguous notes (`UNKNOWN` scope) are held as `QUARANTINED` records in **Needs Review** rather than dropped or allowed to corrupt production memory — preserving every disputed claim for human triage and retrieval conflict warnings.
+
+---
+
+## Screenshots
+
+- `[Screenshot placeholder — Home Hero & 4 Outcomes (/)]`
+- `[Screenshot placeholder — 10-Step Interactive Demo (/demo)]`
+- `[Screenshot placeholder — Ask Memory with Provenance & Conflicts (/ask)]`
+- `[Screenshot placeholder — Time Travel & Impact Graph (/advanced/timeline, /advanced/impact)]`
