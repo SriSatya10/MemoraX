@@ -14,7 +14,7 @@ Demonstrates every core MemoraX capability end-to-end:
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -55,12 +55,13 @@ class PythonDemoStepResult(BaseModel):
     """Structured record of one step in the 10-step Server A Python scenario."""
 
     step_number: int
+    step_kind: Literal["INGEST", "QUERY"] = "INGEST"
     title: str
     raw_input: str
     source_name: str
     source_trust: float
-    decision: IngestionDecision
-    resulting_status: MemoryStatus
+    decision: Optional[IngestionDecision] = None
+    resulting_status: Optional[MemoryStatus] = None
     plain_reason: str
     confidence: float
     impact_summary: str
@@ -176,6 +177,7 @@ def run_server_python_scenario(
         steps.append(
             PythonDemoStepResult(
                 step_number=step_number,
+                step_kind="INGEST",
                 title=title,
                 raw_input=req.claim.raw_statement,
                 source_name=req.evidence.source_name,
@@ -518,6 +520,7 @@ def run_server_python_scenario(
     steps.append(
         PythonDemoStepResult(
             step_number=10,
+            step_kind="QUERY",
             title="Ask Memory across 3 timeline dates",
             raw_input=(
                 f"Retrieve Server A prod runtime at {t_snap1.strftime('%b %d')} (8d ago), "
@@ -525,8 +528,8 @@ def run_server_python_scenario(
             ),
             source_name="security_audit",
             source_trust=sources["security_audit"].reliability_prior,
-            decision=IngestionDecision.CREATE,
-            resulting_status=MemoryStatus.ACTIVE,
+            decision=None,
+            resulting_status=None,
             plain_reason=(
                 f"Time-aware retrieval answers 8d ago -> 3.10, 6d ago -> 3.12 (retroactively corrected), "
                 f"and now -> {end_summary} with history and {len(final_snapshot.conflicts)} quarantined rumor(s)."

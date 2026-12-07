@@ -43,12 +43,23 @@ export function explainRejectionReason(
 }
 
 export function explainDecision(input: {
-  decision: IngestionDecision;
+  decision?: IngestionDecision | null;
   explanation?: Partial<TriageExplanation> | null;
   impact_report?: Partial<ImpactReport> | null;
   rejection_reason?: string | null;
   plain_reason?: string | null;
 }): ExplainedDecision {
+  if (!input.decision) {
+    return {
+      label: "Query",
+      color: "blue",
+      emoji: "🔍",
+      headline: "Read-only retrieval across timeline snapshots.",
+      reason:
+        input.plain_reason ||
+        "Retrieved current, historical, and conflicting records without modifying memory.",
+    };
+  }
   const expl = input.explanation;
   const impact = input.impact_report;
   const rejCode = input.rejection_reason ?? expl?.rejection_reason;

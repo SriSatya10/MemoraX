@@ -18,6 +18,7 @@ def test_server_python_scenario_10_steps_e2e() -> None:
     assert [s.step_number for s in res.steps] == list(range(1, 11))
 
     by_num = {s.step_number: s for s in res.steps}
+    assert all(by_num[n].step_kind == "INGEST" and by_num[n].decision is not None for n in range(1, 10))
     assert by_num[1].decision == IngestionDecision.CREATE
     assert by_num[2].decision == IngestionDecision.CREATE
     assert by_num[3].decision == IngestionDecision.UPDATE
@@ -36,6 +37,9 @@ def test_server_python_scenario_10_steps_e2e() -> None:
     assert by_num[8].after_value == "3.12.4, 3.10"
     assert by_num[9].decision == IngestionDecision.UPDATE
     assert by_num[9].explanation.bitemporal_action == "RETROACTIVE_BITEMPORAL_UPDATE"
+    assert by_num[10].step_kind == "QUERY"
+    assert by_num[10].decision is None
+    assert by_num[10].resulting_status is None
 
     # Relative timestamp ordering: all scenario timestamps fall strictly before current UTC time
     assert by_num[1].valid_from < by_num[3].valid_from < by_num[7].valid_from < now_before
@@ -78,6 +82,9 @@ def test_demo_python_seed_and_default_retrieve_returns_final_state() -> None:
     assert body["seeded"] is True
     assert body["scenario"] == "python"
     assert len(body["steps"]) == 10
+    assert body["steps"][-1]["step_kind"] == "QUERY"
+    assert body["steps"][-1]["decision"] is None
+    assert body["steps"][-1]["resulting_status"] is None
     assert len(body["retrieval_snapshots"]) == 3
     assert body["quarantined_count"] >= 2
 

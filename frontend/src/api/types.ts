@@ -478,12 +478,13 @@ export interface RetrieveResponse {
 
 export interface PythonDemoStepResult {
   step_number: number;
+  step_kind: "INGEST" | "QUERY";
   title: string;
   raw_input: string;
   source_name: string;
   source_trust: number;
-  decision: IngestionDecision;
-  resulting_status: MemoryStatus;
+  decision?: IngestionDecision | null;
+  resulting_status?: MemoryStatus | null;
   plain_reason: string;
   confidence: number;
   impact_summary: string;
