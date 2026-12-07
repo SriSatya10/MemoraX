@@ -369,10 +369,10 @@ class RetrievalService:
         return DependencyCounts(depends_on_count=len(outgoing), dependents_count=len(incoming))
 
     def _stale_warning_for(self, mem: MemoryRecord) -> tuple[bool, Optional[str]]:
-        if mem.integrity_state.value != "VALID":
+        if mem.needs_review or mem.integrity_state.value != "VALID":
             return (
                 True,
-                f"Upstream dependency changed ({mem.integrity_state.value}); review recommended.",
+                f"stale_dependency: Upstream dependency changed ({mem.integrity_state.value}); review recommended.",
             )
         return False, None
 
@@ -441,7 +441,7 @@ class RetrievalService:
                 status=mem.status,
                 integrity_state=mem.integrity_state,
                 needs_review=needs_review,
-                stale_dependency_warning=stale_warn,
+                stale_dependency=stale_warn,
                 provenance=prov,
                 dependency_counts=deps,
                 why_ranked=why,
@@ -499,7 +499,7 @@ class RetrievalService:
                         status=mem.status,
                         integrity_state=mem.integrity_state,
                         needs_review=needs_review,
-                        stale_dependency_warning=stale_warn,
+                        stale_dependency=stale_warn,
                         provenance=prov,
                         dependency_counts=deps,
                         why_ranked=(

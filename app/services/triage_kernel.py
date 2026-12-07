@@ -1061,18 +1061,22 @@ class TriageKernel:
             )
             self._wire_dependencies(target_lineage_id, req.claim, incoming_env)
 
-            # Propagate approved integrity updates to justified dependents
+            # Propagate approved integrity updates and NEEDS_REVIEW cascade flags to dependents
             impact_snapshot: list[dict] = []
             for node in impact_report.impacted_memories:
                 dep_mem = self._repo.get_memory(node.memory_id)
                 prev_int = dep_mem.integrity_state.value if dep_mem else IntegrityState.VALID.value
+                prev_nr = bool(dep_mem.needs_review) if dep_mem else False
                 self._repo.update_integrity_state(node.memory_id, node.predicted_integrity)
+                self._repo.set_needs_review(node.memory_id, True)
                 impact_snapshot.append(
                     {
                         "lineage_id": str(node.lineage_id),
                         "memory_id": str(node.memory_id),
                         "prev_integrity_state": prev_int,
                         "new_integrity_state": node.predicted_integrity.value,
+                        "prev_needs_review": prev_nr,
+                        "new_needs_review": True,
                     }
                 )
 
@@ -1094,6 +1098,34 @@ class TriageKernel:
                     created_at=tx_now,
                 )
             )
+
+            # Write one append-only ledger event per newly flagged dependent
+            for node in impact_report.impacted_memories:
+                self._ledger.append_event(
+                    MemoryEventRecord(
+                        event_id=uuid4(),
+                        decision=None,
+                        event_type=EventType.DEPENDENCY_FLAGGED,
+                        primary_lineage_id=node.lineage_id,
+                        target_event_id=event_id,
+                        actor=actor,
+                        reason=(
+                            f"NEEDS_REVIEW flagged ({node.impact_type.value}, hop={node.hop_distance}) "
+                            f"after {decision.value} on upstream {target_slice.subject}.{target_slice.predicate}."
+                        ),
+                        explanation={
+                            "upstream_lineage_id": str(target_lineage_id),
+                            "upstream_event_id": str(event_id),
+                            "upstream_subject": target_slice.subject,
+                            "upstream_predicate": target_slice.predicate,
+                            "hop_distance": node.hop_distance,
+                            "impact_type": node.impact_type.value,
+                        },
+                        before_state={"memory_id": str(node.memory_id), "needs_review": False},
+                        after_state={"memory_id": str(node.memory_id), "needs_review": True},
+                        created_at=tx_now,
+                    )
+                )
 
         return IngestResponse(
             decision=decision,

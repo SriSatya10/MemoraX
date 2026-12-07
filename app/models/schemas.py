@@ -275,6 +275,7 @@ class MemoryRecord(BaseModel):
     criticality: Literal["NORMAL", "HIGH"]
     status: MemoryStatus
     integrity_state: IntegrityState
+    needs_review: bool = False
     confidence: float = Field(ge=0.0, le=1.0)
     rejection_reason: Optional[str] = None
     valid_from: datetime
@@ -309,6 +310,7 @@ class EventType(str, Enum):
     EVENT_REVERTED = "EVENT_REVERTED"
     QUARANTINE_PROMOTED = "QUARANTINE_PROMOTED"
     QUARANTINE_DISMISSED = "QUARANTINE_DISMISSED"
+    DEPENDENCY_FLAGGED = "DEPENDENCY_FLAGGED"
 
 
 class RelationType(str, Enum):
@@ -567,7 +569,7 @@ class RetrievedMemoryItem(BaseModel):
     status: MemoryStatus
     integrity_state: IntegrityState = IntegrityState.VALID
     needs_review: bool = False
-    stale_dependency_warning: Optional[str] = None
+    stale_dependency: Optional[str] = None
     provenance: ProvenanceSummary
     dependency_counts: DependencyCounts
     why_ranked: str

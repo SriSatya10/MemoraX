@@ -44,6 +44,7 @@ const EVENT_VARIANT: Record<EventType, BadgeProps["variant"]> = {
   EVENT_REVERTED: "reverted",
   QUARANTINE_PROMOTED: "active",
   QUARANTINE_DISMISSED: "superseded",
+  DEPENDENCY_FLAGGED: "quarantined",
 };
 
 export function MemoryStatusBadge({ status }: { status: MemoryStatus }) {

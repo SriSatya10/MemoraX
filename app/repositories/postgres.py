@@ -42,7 +42,7 @@ _MEMORY_COLUMNS = """
     memory_id, lineage_id, branch_group_id, subject, predicate, object_value,
     raw_statement, context_json, scope_mode, criticality, status,
     integrity_state, confidence, rejection_reason, valid_from, valid_to,
-    tx_from, tx_to, created_event_id
+    tx_from, tx_to, created_event_id, needs_review
 """
 
 _EVIDENCE_COLUMNS = """
@@ -164,6 +164,7 @@ class PostgresMemoryRepository:
             tx_from=ensure_utc(row[16]),
             tx_to=ensure_utc(row[17]) if row[17] is not None else None,
             created_event_id=row[18],
+            needs_review=bool(row[19]) if len(row) > 19 else False,
         )
 
     @staticmethod
@@ -280,9 +281,9 @@ class PostgresMemoryRepository:
                 memory_id, lineage_id, branch_group_id, subject, predicate, object_value,
                 raw_statement, context_json, scope_mode, criticality, status,
                 integrity_state, confidence, rejection_reason, valid_from, valid_to,
-                tx_from, tx_to, created_event_id
+                tx_from, tx_to, created_event_id, needs_review
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {_MEMORY_COLUMNS};
         """
         params = (
@@ -305,6 +306,7 @@ class PostgresMemoryRepository:
             ensure_utc(memory.tx_from),
             ensure_utc(memory.tx_to) if memory.tx_to is not None else None,
             memory.created_event_id,
+            memory.needs_review,
         )
         try:
             with self._cursor(write=True) as cur:
@@ -425,6 +427,24 @@ class PostgresMemoryRepository:
         """
         with self._cursor(write=True) as cur:
             cur.execute(sql, (integrity_state.value, memory_id))
+            row = cur.fetchone()
+            if row is None:
+                raise RepositoryError(f"Memory revision not found: {memory_id}")
+            return self._row_to_memory(row)
+
+    def set_needs_review(
+        self,
+        memory_id: UUID,
+        needs_review: bool,
+    ) -> MemoryRecord:
+        sql = f"""
+            UPDATE memories
+            SET needs_review = %s
+            WHERE memory_id = %s
+            RETURNING {_MEMORY_COLUMNS};
+        """
+        with self._cursor(write=True) as cur:
+            cur.execute(sql, (needs_review, memory_id))
             row = cur.fetchone()
             if row is None:
                 raise RepositoryError(f"Memory revision not found: {memory_id}")

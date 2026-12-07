@@ -93,14 +93,14 @@ class _FakeCursor:
         elif "INSERT INTO memories" in norm:
             (
                 mid, lin, bg, subj, pred, obj, raw, ctx, scope, crit,
-                status, integ, conf, rej, vf, vt, tf, tt, ceid,
+                status, integ, conf, rej, vf, vt, tf, tt, ceid, nrev,
             ) = params
             assert isinstance(ctx, Jsonb)
             if mid in self._conn.db["memories"]:
                 raise RepositoryError("Duplicate memory_id")
             row = (
                 mid, lin, bg, subj, pred, obj, raw, deepcopy(ctx.obj), scope, crit,
-                status, integ, conf, rej, vf, vt, tf, tt, ceid,
+                status, integ, conf, rej, vf, vt, tf, tt, ceid, bool(nrev),
             )
             self._conn.db["memories"][mid] = row
             self._conn.db["memory_order"].append(mid)
@@ -124,6 +124,16 @@ class _FakeCursor:
             else:
                 row = list(self._conn.db["memories"][mid])
                 row[11] = integ
+                updated = tuple(row)
+                self._conn.db["memories"][mid] = updated
+                self._rows = [updated]
+        elif "UPDATE memories SET needs_review = %s" in norm:
+            nrev, mid = params
+            if mid not in self._conn.db["memories"]:
+                self._rows = []
+            else:
+                row = list(self._conn.db["memories"][mid])
+                row[19] = bool(nrev)
                 updated = tuple(row)
                 self._conn.db["memories"][mid] = updated
                 self._rows = [updated]
@@ -283,7 +293,7 @@ def test_all_protocol_methods_and_signatures_match() -> None:
         for name, member in MemoryRepository.__dict__.items()
         if not name.startswith("_") and callable(member)
     ]
-    assert len(proto_methods) == 29
+    assert len(proto_methods) == 30
 
     for cls in (InMemoryMemoryRepository, PostgresMemoryRepository):
         for method_name in proto_methods:

@@ -98,6 +98,14 @@ class MemoryRepository(Protocol):
         """Update only the downstream integrity_state of an existing revision."""
         ...
 
+    def set_needs_review(
+        self,
+        memory_id: UUID,
+        needs_review: bool,
+    ) -> MemoryRecord:
+        """Update only the needs_review cascade flag of an existing revision."""
+        ...
+
     # --- Evidence Ledger ---
     def add_evidence(self, record: EvidenceRecord) -> EvidenceRecord:
         """Persist a provenance record linked to a logical lineage."""

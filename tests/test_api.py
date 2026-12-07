@@ -260,7 +260,7 @@ def test_ingest_four_decisions_simulation_and_shared_state() -> None:
 
     # Event history & detail endpoints
     events_list = client.get("/events").json()
-    assert len(events_list) == 6
+    assert len(events_list) == 7
     evt_detail = client.get(f"/events/{update_event_id}")
     assert evt_detail.status_code == 200
     assert evt_detail.json()["derived_is_reverted"] is False
@@ -280,7 +280,7 @@ def test_ingest_four_decisions_simulation_and_shared_state() -> None:
     assert rb_dry.status_code == 200
     assert rb_dry.json()["success"] is False
     assert rb_dry.json()["rejected_reason"] == "DRY_RUN_ROLLBACK_PREVIEW"
-    assert len(client.get("/events").json()) == 6
+    assert len(client.get("/events").json()) == 7
 
     # Successful confirmed rollback
     rb_ok = client.post(

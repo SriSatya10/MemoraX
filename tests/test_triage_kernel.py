@@ -519,11 +519,16 @@ def test_8_9_high_impact_update_confirmation_gate_and_commit() -> None:
     assert repo.list_query_snapshots()[0].integrity_state == "STALE_ANSWER"
 
     events = repo.list_events()
-    assert len(events) == 3
-    assert events[-1].event_type == EventType.MEMORY_UPDATED
-    assert len(events[-1].impact_snapshot) == 1
-    assert events[-1].before_state is not None
-    assert events[-1].after_state is not None
+    assert len(events) == 4
+    upd_evt = events[-2]
+    flag_evt = events[-1]
+    assert upd_evt.event_type == EventType.MEMORY_UPDATED
+    assert len(upd_evt.impact_snapshot) == 1
+    assert upd_evt.before_state is not None
+    assert upd_evt.after_state is not None
+    assert flag_evt.event_type == EventType.DEPENDENCY_FLAGGED
+    assert flag_evt.primary_lineage_id == webhook.lineage_id
+    assert repo.get_memory(webhook.memory_id).needs_review is True  # type: ignore[union-attr]
     assert auth.lineage_id == confirmed.lineage_id
 
 

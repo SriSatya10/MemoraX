@@ -38,7 +38,8 @@ export type EventType =
   | "CLAIM_QUARANTINED"
   | "EVENT_REVERTED"
   | "QUARANTINE_PROMOTED"
-  | "QUARANTINE_DISMISSED";
+  | "QUARANTINE_DISMISSED"
+  | "DEPENDENCY_FLAGGED";
 
 export type RelationType = "DEPENDS_ON" | "DERIVED_FROM" | "VALIDATES";
 
@@ -187,6 +188,7 @@ export interface MemoryRecord {
   criticality: CriticalityLevel;
   status: MemoryStatus;
   integrity_state: IntegrityState;
+  needs_review?: boolean;
   confidence: number;
   rejection_reason?: string | null;
   valid_from: string;
@@ -426,7 +428,7 @@ export interface RetrievedMemoryItem {
   status: MemoryStatus;
   integrity_state: IntegrityState;
   needs_review?: boolean;
-  stale_dependency_warning?: string | null;
+  stale_dependency?: string | null;
   provenance: ProvenanceSummary;
   dependency_counts: DependencyCounts;
   why_ranked: string;

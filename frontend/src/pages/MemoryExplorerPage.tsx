@@ -410,6 +410,11 @@ export function MemoryExplorerPage() {
                           <div className="flex flex-col items-start gap-1">
                             <MemoryStatusBadge status={record.status} />
                             <IntegrityBadge state={record.integrity_state} />
+                            {record.needs_review && (
+                              <Badge variant="quarantined" className="font-mono">
+                                NEEDS_REVIEW
+                              </Badge>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="align-top">
@@ -480,8 +485,21 @@ export function MemoryExplorerPage() {
                       <div className="flex flex-wrap gap-1.5">
                         <MemoryStatusBadge status={selectedMemory.status} />
                         <IntegrityBadge state={selectedMemory.integrity_state} />
+                        {selectedMemory.needs_review && (
+                          <Badge variant="quarantined" className="font-mono">
+                            NEEDS_REVIEW
+                          </Badge>
+                        )}
                       </div>
                     </div>
+
+                    {selectedMemory.needs_review && (
+                      <StateBanner
+                        tone="warning"
+                        title="Upstream Dependency Changed (Needs Review)"
+                        description="An upstream dependency updated or modified after this fact was recorded. Verify this memory is still accurate."
+                      />
+                    )}
 
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       {selectedMemory.raw_statement}

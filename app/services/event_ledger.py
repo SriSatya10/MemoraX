@@ -348,7 +348,7 @@ class EventLedger:
                     }
                 )
 
-            # Heal any dependent flagged by orig that is strictly unaffected by the restored state
+            # Clear needs_review flags caused by orig and heal unaffected dependents
             unaffected_set = set(impact_report.unaffected_lineages)
             for item in orig.impact_snapshot:
                 dep_lin_str = item.get("lineage_id")
@@ -357,6 +357,8 @@ class EventLedger:
                     continue
                 dep_lin = UUID(dep_lin_str)
                 dep_mem_id = UUID(dep_mem_str)
+                if "prev_needs_review" in item:
+                    self._repo.set_needs_review(dep_mem_id, bool(item.get("prev_needs_review", False)))
                 if dep_lin in unaffected_set:
                     self._repo.update_integrity_state(dep_mem_id, IntegrityState.VALID)
                     healed_lineages.append(dep_lin)

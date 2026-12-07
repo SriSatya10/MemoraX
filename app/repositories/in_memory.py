@@ -210,6 +210,18 @@ class InMemoryMemoryRepository:
         self._memories[memory_id] = updated
         return updated.model_copy(deep=True)
 
+    def set_needs_review(
+        self,
+        memory_id: UUID,
+        needs_review: bool,
+    ) -> MemoryRecord:
+        mem = self._memories.get(memory_id)
+        if mem is None:
+            raise RepositoryError(f"Memory revision not found: {memory_id}")
+        updated = mem.model_copy(update={"needs_review": needs_review}, deep=True)
+        self._memories[memory_id] = updated
+        return updated.model_copy(deep=True)
+
     # --- Evidence ---
     def add_evidence(self, record: EvidenceRecord) -> EvidenceRecord:
         if any(e.evidence_id == record.evidence_id for e in self._evidence):
