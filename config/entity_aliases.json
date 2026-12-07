@@ -1,0 +1,35 @@
+{
+  "server_a": [
+    "srv-a",
+    "srv_a",
+    "srv a",
+    "server-a",
+    "server a",
+    "server_a",
+    "servera"
+  ],
+  "billing_service": [
+    "billing",
+    "billing-service",
+    "billing service",
+    "billingservice",
+    "billing_svc"
+  ],
+  "auth_service": [
+    "auth-service",
+    "auth service",
+    "auth_svc"
+  ],
+  "api_gateway": [
+    "api-gateway",
+    "api gateway",
+    "api-gw",
+    "gateway"
+  ],
+  "cron_worker": [
+    "cron",
+    "cron-worker",
+    "cron worker",
+    "legacy-cron"
+  ]
+}

@@ -21,6 +21,7 @@ from app.models.schemas import (
     MemoryStatus,
 )
 from app.repositories.base import MemoryRepository
+from app.services.canonicalizer import canonicalize_predicate, canonicalize_subject
 from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
 from app.services.temporal_engine import TemporalEngine
@@ -37,13 +38,21 @@ def list_memories(
     open_tx_only: bool = Query(default=False),
     repo: MemoryRepository = Depends(get_repository),
 ) -> list[MemoryRecord]:
-    """List stored memory revisions with optional structural filters."""
-    return repo.find_memories(
-        subject=subject,
-        predicate=predicate,
+    """List stored memory revisions with optional structural filters (alias-aware)."""
+    rows = repo.find_memories(
         status=status,
         open_tx_only=open_tx_only,
     )
+    canon_subj = canonicalize_subject(subject) if subject is not None else None
+    canon_pred = canonicalize_predicate(predicate) if predicate is not None else None
+    if canon_subj is None and canon_pred is None:
+        return rows
+    return [
+        m
+        for m in rows
+        if (canon_subj is None or canonicalize_subject(m.subject) == canon_subj)
+        and (canon_pred is None or canonicalize_predicate(m.predicate) == canon_pred)
+    ]
 
 
 @router.post("/query-temporal", response_model=BitemporalQueryResponse)

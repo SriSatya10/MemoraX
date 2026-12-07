@@ -26,6 +26,7 @@ from app.models.schemas import (
     ensure_utc,
 )
 from app.repositories.base import MemoryRepository
+from app.services.canonicalizer import canonicalize_predicate, canonicalize_subject
 from app.services.context_engine import classify_context, normalize_envelope
 
 
@@ -112,11 +113,14 @@ class TemporalEngine:
     ) -> None:
         """Ensure a slice does not overlap active/superseded open-tx slices in compatible or ambiguous context."""
         incoming_env = normalize_envelope(context_json, scope_mode, taxonomy=self._taxonomy)
-        candidates = self._repo.find_memories(
-            subject=subject,
-            predicate=predicate,
-            open_tx_only=True,
-        )
+        canon_subj = canonicalize_subject(subject)
+        canon_pred = canonicalize_predicate(predicate)
+        candidates = [
+            m
+            for m in self._repo.find_memories(open_tx_only=True)
+            if canonicalize_subject(m.subject) == canon_subj
+            and canonicalize_predicate(m.predicate) == canon_pred
+        ]
 
         for existing in candidates:
             if existing.status not in (MemoryStatus.ACTIVE, MemoryStatus.SUPERSEDED):
@@ -427,7 +431,14 @@ class TemporalEngine:
         if lineage_id is not None:
             pool = self._repo.list_memories_by_lineage(lineage_id)
         elif subject is not None or predicate is not None:
-            pool = self._repo.find_memories(subject=subject, predicate=predicate)
+            canon_subj = canonicalize_subject(subject) if subject is not None else None
+            canon_pred = canonicalize_predicate(predicate) if predicate is not None else None
+            pool = [
+                m
+                for m in self._repo.list_all_memories()
+                if (canon_subj is None or canonicalize_subject(m.subject) == canon_subj)
+                and (canon_pred is None or canonicalize_predicate(m.predicate) == canon_pred)
+            ]
         else:
             pool = self._repo.list_all_memories()
 

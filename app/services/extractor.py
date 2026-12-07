@@ -31,6 +31,7 @@ from app.models.schemas import (
     ScopeMode,
     ensure_utc,
 )
+from app.services.canonicalizer import canonicalize_predicate, canonicalize_subject
 
 
 class ExtractionError(Exception):
@@ -324,9 +325,17 @@ class GeminiClaimExtractor:
                     )
 
             try:
+                canon_deps = [
+                    DependencyRef(
+                        subject=canonicalize_subject(dep.subject),
+                        predicate=canonicalize_predicate(dep.predicate),
+                        relation_type=dep.relation_type,
+                    )
+                    for dep in raw_cand.depends_on
+                ]
                 claim = ExtractedClaim(
-                    subject=raw_cand.subject,
-                    predicate=raw_cand.predicate,
+                    subject=canonicalize_subject(raw_cand.subject),
+                    predicate=canonicalize_predicate(raw_cand.predicate),
                     object_value=raw_cand.object_value,
                     raw_statement=raw_cand.raw_statement,
                     context=ctx_dict,
@@ -334,7 +343,7 @@ class GeminiClaimExtractor:
                     valid_from=v_from,
                     valid_to=v_to,
                     criticality=raw_cand.criticality,
-                    depends_on=raw_cand.depends_on,
+                    depends_on=canon_deps,
                 )
                 candidate = ExtractedClaimCandidate(
                     claim=claim,

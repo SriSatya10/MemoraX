@@ -132,6 +132,10 @@ export interface TriageExplanation {
   modify_subtype?: "REFINEMENT" | "ADDITIVE" | null;
   modify_reason?: string | null;
   refined_from_memory_id?: string | null;
+  raw_subject?: string | null;
+  canonical_subject?: string | null;
+  raw_predicate?: string | null;
+  canonical_predicate?: string | null;
 }
 
 export interface IngestResponse {

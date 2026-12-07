@@ -231,6 +231,10 @@ class TriageExplanation(BaseModel):
     modify_subtype: Optional[Literal["REFINEMENT", "ADDITIVE"]] = None
     modify_reason: Optional[str] = None
     refined_from_memory_id: Optional[UUID] = None
+    raw_subject: Optional[str] = None
+    canonical_subject: Optional[str] = None
+    raw_predicate: Optional[str] = None
+    canonical_predicate: Optional[str] = None
 
 
 class EvidenceRecord(BaseModel):

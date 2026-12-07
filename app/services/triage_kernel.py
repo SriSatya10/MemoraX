@@ -36,6 +36,12 @@ from app.models.schemas import (
     ensure_utc,
 )
 from app.repositories.base import MemoryRepository
+from app.services.canonicalizer import (
+    canonicalize_predicate,
+    canonicalize_subject,
+    resolve_storage_predicate,
+    resolve_storage_subject,
+)
 from app.services.context_engine import classify_context, normalize_envelope
 from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
@@ -91,12 +97,14 @@ class TriageKernel:
         ledger: Optional[EventLedger] = None,
         taxonomy: Optional[dict] = None,
         predicate_registry: Optional[dict] = None,
+        entity_aliases: Optional[dict] = None,
     ) -> None:
         self._repo = repo
         self._taxonomy = taxonomy
         self._predicate_registry = (
             predicate_registry if predicate_registry is not None else load_predicate_registry()
         )
+        self._entity_aliases = entity_aliases
         self._temporal = temporal or TemporalEngine(repo, taxonomy=taxonomy)
         self._simulator = simulator or DependencyImpactSimulator(repo, taxonomy=taxonomy)
         self._ledger = ledger or EventLedger(repo)
@@ -147,13 +155,19 @@ class TriageKernel:
         from_env: ContextEnvelope,
     ) -> None:
         """Resolve ExtractedClaim.depends_on references into active dependency edges."""
+        active_open = self._repo.find_memories(
+            status=MemoryStatus.ACTIVE,
+            open_tx_only=True,
+        )
         for dep in claim.depends_on:
-            candidates = self._repo.find_memories(
-                subject=dep.subject,
-                predicate=dep.predicate,
-                status=MemoryStatus.ACTIVE,
-                open_tx_only=True,
-            )
+            dep_subj = canonicalize_subject(dep.subject, entity_aliases=self._entity_aliases)
+            dep_pred = canonicalize_predicate(dep.predicate, predicate_registry=self._predicate_registry)
+            candidates = [
+                m
+                for m in active_open
+                if canonicalize_subject(m.subject, entity_aliases=self._entity_aliases) == dep_subj
+                and canonicalize_predicate(m.predicate, predicate_registry=self._predicate_registry) == dep_pred
+            ]
             if not candidates:
                 continue
 
@@ -203,6 +217,10 @@ class TriageKernel:
     def _persist_quarantine(
         self,
         req: IngestClaimRequest,
+        storage_subject: str,
+        storage_predicate: str,
+        canon_subject: str,
+        canon_predicate: str,
         normalized_env: ContextEnvelope,
         claim_fp: str,
         v_from: datetime,
@@ -227,8 +245,8 @@ class TriageKernel:
             memory_id=q_memory_id,
             lineage_id=q_lineage_id,
             branch_group_id=q_branch_group_id,
-            subject=req.claim.subject,
-            predicate=req.claim.predicate,
+            subject=storage_subject,
+            predicate=storage_predicate,
             object_value=req.claim.object_value,
             raw_statement=req.claim.raw_statement,
             context_json=normalized_env.attrs,
@@ -263,6 +281,10 @@ class TriageKernel:
             correlated_duplicate_detected=correlated_dup,
             rejection_reason=rejection_reason,
             bitemporal_action="QUARANTINED_ON_REJECT",
+            raw_subject=req.claim.subject,
+            canonical_subject=canon_subject,
+            raw_predicate=req.claim.predicate,
+            canonical_predicate=canon_predicate,
         )
 
         with self._repo.transaction():
@@ -310,9 +332,23 @@ class TriageKernel:
         incoming_env = normalize_envelope(
             req.claim.context, req.claim.scope_mode, taxonomy=self._taxonomy
         )
+        raw_subject = req.claim.subject
+        raw_predicate = req.claim.predicate
+        canon_subject = canonicalize_subject(raw_subject, entity_aliases=self._entity_aliases)
+        canon_predicate = canonicalize_predicate(
+            raw_predicate, predicate_registry=self._predicate_registry
+        )
+        storage_subject = resolve_storage_subject(raw_subject, entity_aliases=self._entity_aliases)
+        storage_predicate = resolve_storage_predicate(
+            raw_predicate, predicate_registry=self._predicate_registry
+        )
+        storage_claim = req.claim.model_copy(
+            update={"subject": storage_subject, "predicate": storage_predicate}
+        )
+
         claim_fp = compute_claim_fingerprint(
-            req.claim.subject,
-            req.claim.predicate,
+            canon_subject,
+            canon_predicate,
             req.claim.object_value,
             incoming_env.attrs,
         )
@@ -321,15 +357,14 @@ class TriageKernel:
         )
         actor = req.evidence.author_id or req.evidence.source_name
 
-        # Retrieve open-tx non-quarantined/non-reverted logical memories for (subject, predicate)
+        # Retrieve open-tx non-quarantined/non-reverted logical memories matching canonical (subject, predicate)
         open_candidates = [
             m
-            for m in self._repo.find_memories(
-                subject=req.claim.subject,
-                predicate=req.claim.predicate,
-                open_tx_only=True,
-            )
+            for m in self._repo.find_memories(open_tx_only=True)
             if m.status in (MemoryStatus.ACTIVE, MemoryStatus.SUPERSEDED)
+            and canonicalize_subject(m.subject, entity_aliases=self._entity_aliases) == canon_subject
+            and canonicalize_predicate(m.predicate, predicate_registry=self._predicate_registry)
+            == canon_predicate
         ]
 
         # ------------------------------------------------------------------
@@ -361,11 +396,19 @@ class TriageKernel:
                             correlated_duplicate_detected=trust.correlated_duplicate_detected,
                             rejection_reason=trust.rejection_reason,
                             bitemporal_action="DRY_RUN_QUARANTINE_PREVIEW",
+                            raw_subject=raw_subject,
+                            canonical_subject=canon_subject,
+                            raw_predicate=raw_predicate,
+                            canonical_predicate=canon_predicate,
                         ),
                         impact_report=impact,
                     )
                 return self._persist_quarantine(
                     req=req,
+                    storage_subject=storage_subject,
+                    storage_predicate=storage_predicate,
+                    canon_subject=canon_subject,
+                    canon_predicate=canon_predicate,
                     normalized_env=incoming_env,
                     claim_fp=claim_fp,
                     v_from=v_from,
@@ -389,6 +432,10 @@ class TriageKernel:
                 correlated_duplicate_detected=trust.correlated_duplicate_detected,
                 rejection_reason=None,
                 bitemporal_action="DRY_RUN_CREATE_PREVIEW" if req.dry_run else "CREATED_INITIAL_SLICE",
+                raw_subject=raw_subject,
+                canonical_subject=canon_subject,
+                raw_predicate=raw_predicate,
+                canonical_predicate=canon_predicate,
             )
             if req.dry_run:
                 return IngestResponse(
@@ -405,7 +452,7 @@ class TriageKernel:
             branch_group_id = uuid4()
             with self._repo.transaction():
                 created_mem = self._temporal.create_initial_slice(
-                    claim=req.claim,
+                    claim=storage_claim,
                     confidence=trust.effective_confidence,
                     valid_from=v_from,
                     valid_to=v_to,
@@ -486,6 +533,10 @@ class TriageKernel:
                             correlated_duplicate_detected=False,
                             rejection_reason="AMBIGUOUS_CONTEXT_SCOPE",
                             bitemporal_action="DRY_RUN_QUARANTINE_PREVIEW",
+                            raw_subject=raw_subject,
+                            canonical_subject=canon_subject,
+                            raw_predicate=raw_predicate,
+                            canonical_predicate=canon_predicate,
                         ),
                         impact_report=impact,
                     )
@@ -498,6 +549,10 @@ class TriageKernel:
                 )
                 return self._persist_quarantine(
                     req=req,
+                    storage_subject=storage_subject,
+                    storage_predicate=storage_predicate,
+                    canon_subject=canon_subject,
+                    canon_predicate=canon_predicate,
                     normalized_env=incoming_env,
                     claim_fp=claim_fp,
                     v_from=v_from,
@@ -558,11 +613,19 @@ class TriageKernel:
                             correlated_duplicate_detected=trust.correlated_duplicate_detected,
                             rejection_reason=trust.rejection_reason,
                             bitemporal_action="DRY_RUN_QUARANTINE_PREVIEW",
+                            raw_subject=raw_subject,
+                            canonical_subject=canon_subject,
+                            raw_predicate=raw_predicate,
+                            canonical_predicate=canon_predicate,
                         ),
                         impact_report=impact,
                     )
                 return self._persist_quarantine(
                     req=req,
+                    storage_subject=storage_subject,
+                    storage_predicate=storage_predicate,
+                    canon_subject=canon_subject,
+                    canon_predicate=canon_predicate,
                     normalized_env=incoming_env,
                     claim_fp=claim_fp,
                     v_from=v_from,
@@ -586,6 +649,10 @@ class TriageKernel:
                 correlated_duplicate_detected=trust.correlated_duplicate_detected,
                 rejection_reason=None,
                 bitemporal_action="DRY_RUN_COEXIST_PREVIEW" if req.dry_run else "CREATED_COEXISTING_BRANCH",
+                raw_subject=raw_subject,
+                canonical_subject=canon_subject,
+                raw_predicate=raw_predicate,
+                canonical_predicate=canon_predicate,
             )
             if req.dry_run:
                 return IngestResponse(
@@ -602,7 +669,7 @@ class TriageKernel:
             shared_branch_group_id = open_candidates[0].branch_group_id
             with self._repo.transaction():
                 created_mem = self._temporal.create_initial_slice(
-                    claim=req.claim,
+                    claim=storage_claim,
                     confidence=trust.effective_confidence,
                     valid_from=v_from,
                     valid_to=v_to,
@@ -694,11 +761,19 @@ class TriageKernel:
                             correlated_duplicate_detected=trust.correlated_duplicate_detected,
                             rejection_reason=trust.rejection_reason,
                             bitemporal_action="DRY_RUN_QUARANTINE_PREVIEW",
+                            raw_subject=raw_subject,
+                            canonical_subject=canon_subject,
+                            raw_predicate=raw_predicate,
+                            canonical_predicate=canon_predicate,
                         ),
                         impact_report=impact,
                     )
                 return self._persist_quarantine(
                     req=req,
+                    storage_subject=storage_subject,
+                    storage_predicate=storage_predicate,
+                    canon_subject=canon_subject,
+                    canon_predicate=canon_predicate,
                     normalized_env=incoming_env,
                     claim_fp=claim_fp,
                     v_from=v_from,
@@ -722,6 +797,10 @@ class TriageKernel:
                 correlated_duplicate_detected=trust.correlated_duplicate_detected,
                 rejection_reason=None,
                 bitemporal_action="EVIDENCE_ATTACHED_NO_VALUE_CHANGE",
+                raw_subject=raw_subject,
+                canonical_subject=canon_subject,
+                raw_predicate=raw_predicate,
+                canonical_predicate=canon_predicate,
             )
             if req.dry_run:
                 return IngestResponse(
@@ -820,11 +899,19 @@ class TriageKernel:
                         correlated_duplicate_detected=trust.correlated_duplicate_detected,
                         rejection_reason=trust.rejection_reason,
                         bitemporal_action="DRY_RUN_QUARANTINE_PREVIEW",
+                        raw_subject=raw_subject,
+                        canonical_subject=canon_subject,
+                        raw_predicate=raw_predicate,
+                        canonical_predicate=canon_predicate,
                     ),
                     impact_report=impact,
                 )
             return self._persist_quarantine(
                 req=req,
+                storage_subject=storage_subject,
+                storage_predicate=storage_predicate,
+                canon_subject=canon_subject,
+                canon_predicate=canon_predicate,
                 normalized_env=incoming_env,
                 claim_fp=claim_fp,
                 v_from=v_from,
@@ -885,6 +972,10 @@ class TriageKernel:
                     modify_subtype=modify_subtype,
                     modify_reason=modify_reason,
                     refined_from_memory_id=refined_from_memory_id,
+                    raw_subject=raw_subject,
+                    canonical_subject=canon_subject,
+                    raw_predicate=raw_predicate,
+                    canonical_predicate=canon_predicate,
                 ),
                 impact_report=impact_report,
             )
@@ -907,6 +998,10 @@ class TriageKernel:
                     modify_subtype=modify_subtype,
                     modify_reason=modify_reason,
                     refined_from_memory_id=refined_from_memory_id,
+                    raw_subject=raw_subject,
+                    canonical_subject=canon_subject,
+                    raw_predicate=raw_predicate,
+                    canonical_predicate=canon_predicate,
                 ),
                 impact_report=impact_report,
             )
@@ -931,6 +1026,10 @@ class TriageKernel:
             modify_subtype=modify_subtype,
             modify_reason=modify_reason,
             refined_from_memory_id=refined_from_memory_id,
+            raw_subject=raw_subject,
+            canonical_subject=canon_subject,
+            raw_predicate=raw_predicate,
+            canonical_predicate=canon_predicate,
         )
 
         with self._repo.transaction():
