@@ -141,7 +141,14 @@ Runs PostgreSQL 16, applies SQL migrations (`app/db/migrations/001`–`005`), st
 
 ## Screenshots
 
-- `[Screenshot placeholder — Home Hero & 4 Outcomes (/)]`
-- `[Screenshot placeholder — 10-Step Interactive Demo (/demo)]`
-- `[Screenshot placeholder — Ask Memory with Provenance & Conflicts (/ask)]`
-- `[Screenshot placeholder — Time Travel & Impact Graph (/advanced/timeline, /advanced/impact)]`
+### Home Hero & Four Outcomes (`/`)
+![MemoraX Home Page showing pitch and four conflict outcomes](docs/screenshots/home.png)
+
+### 10-Step Interactive Demo (`/demo`, Step 3)
+![Server A Python Demo Step 3 showing Replaced outcome and dependency cascade warning](docs/screenshots/demo-step3.png)
+
+### Ask Memory with Provenance, History & Conflicts (`/ask`)
+![Ask Memory showing current Python 3.12.4 answer, confidence bar, provenance, expanded history, and held Slack conflicts](docs/screenshots/ask.png)
+
+### Bitemporal Time Travel Map (`/advanced/timeline`)
+![Time Travel two-clock bitemporal timeline map across World Time and Knowledge Time](docs/screenshots/time-travel.png)
