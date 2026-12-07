@@ -25,6 +25,13 @@ import type {
   MemoryTimelineResponse,
 } from "@/api/types";
 import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
+import { GlossaryTerm } from "@/components/shared/GlossaryTerm";
+import {
+  FriendlyEmptyState,
+  MoreOptionsToggle,
+  SkeletonRows,
+} from "@/components/shared/PageHelpers";
+import { useViewMode } from "@/components/layout/ViewModeContext";
 import { StateBanner } from "@/components/shared/StateBanner";
 import {
   DecisionBadge,
@@ -80,6 +87,10 @@ const INITIAL_DETAIL: LineageDetailState = {
 };
 
 export function MemoryExplorerPage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<ApiError | null>(null);
@@ -215,34 +226,43 @@ export function MemoryExplorerPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Memory Explorer
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            All Memories
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Search stored facts and inspect their versions, proof, history, and
-            linked facts.
+            Browse stored facts, version{" "}
+            <GlossaryTerm term="lineage" label="history chains" />, and linked
+            systems.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadMemories()}
-          disabled={loadingList}
-        >
-          {loadingList ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
           )}
-          Refresh
-        </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadMemories()}
+            disabled={loadingList}
+          >
+            {loadingList ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
       <Card>
         <CardContent className="pt-5">
           <div className="grid gap-3 md:grid-cols-12 md:items-end">
-            <div className="md:col-span-6 space-y-1.5">
+            <div className={simpleView ? "md:col-span-12 space-y-1.5" : "md:col-span-6 space-y-1.5"}>
               <label
                 htmlFor="memory-search"
                 className="text-xs font-medium text-muted-foreground"
@@ -255,47 +275,51 @@ export function MemoryExplorerPage() {
                   id="memory-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search topic, property, value, or ID…"
+                  placeholder="Search topic, property, or value…"
                   className="pl-9"
                 />
               </div>
             </div>
 
-            <div className="md:col-span-3 space-y-1.5">
-              <label
-                htmlFor="memory-status-filter"
-                className="text-xs font-medium text-muted-foreground"
-              >
-                Status
-              </label>
-              <Select
-                id="memory-status-filter"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="SUPERSEDED">SUPERSEDED</option>
-                <option value="QUARANTINED">QUARANTINED</option>
-                <option value="REVERTED">REVERTED</option>
-              </Select>
-            </div>
+            {!simpleView && (
+              <>
+                <div className="md:col-span-3 space-y-1.5">
+                  <label
+                    htmlFor="memory-status-filter"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    Status
+                  </label>
+                  <Select
+                    id="memory-status-filter"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="SUPERSEDED">SUPERSEDED</option>
+                    <option value="QUARANTINED">QUARANTINED</option>
+                    <option value="REVERTED">REVERTED</option>
+                  </Select>
+                </div>
 
-            <div className="md:col-span-3 flex items-center gap-2 rounded-md border border-input bg-background px-3 h-9">
-              <input
-                id="open-tx-toggle"
-                type="checkbox"
-                checked={openTxOnly}
-                onChange={(e) => setOpenTxOnly(e.target.checked)}
-                className="h-4 w-4 rounded border-border accent-sky-400"
-              />
-              <label
-                htmlFor="open-tx-toggle"
-                className="cursor-pointer text-xs font-medium text-foreground select-none"
-              >
-                Current Beliefs Only
-              </label>
-            </div>
+                <div className="md:col-span-3 flex items-center gap-2 rounded-md border border-input bg-background px-3 h-9">
+                  <input
+                    id="open-tx-toggle"
+                    type="checkbox"
+                    checked={openTxOnly}
+                    onChange={(e) => setOpenTxOnly(e.target.checked)}
+                    className="h-4 w-4 rounded border-border accent-sky-400"
+                  />
+                  <label
+                    htmlFor="open-tx-toggle"
+                    className="cursor-pointer text-xs font-medium text-foreground select-none"
+                  >
+                    Current Beliefs Only
+                  </label>
+                </div>
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -316,7 +340,7 @@ export function MemoryExplorerPage() {
       {/* Main split grid */}
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Memory list */}
-        <Card className="xl:col-span-7">
+        <Card className={simpleView && !selectedMemory ? "xl:col-span-12" : "xl:col-span-7"}>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
@@ -324,7 +348,7 @@ export function MemoryExplorerPage() {
                 Stored Facts
               </CardTitle>
               <Badge variant="outline" className="font-mono tabular-nums">
-                {filteredMemories.length} / {memories.length} shown
+                {filteredMemories.length} shown
               </Badge>
             </div>
             <CardDescription>
@@ -333,32 +357,30 @@ export function MemoryExplorerPage() {
           </CardHeader>
           <CardContent>
             {loadingList ? (
-              <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading facts…
-              </div>
+              <SkeletonRows rows={4} />
             ) : filteredMemories.length === 0 ? (
-              <StateBanner
-                tone="info"
+              <FriendlyEmptyState
                 title={
                   memories.length === 0
-                    ? "No facts found"
-                    : "No facts match your search"
+                    ? "No memories yet"
+                    : "No memories match your search"
                 }
                 description={
                   memories.length === 0
-                    ? "Load the demo on Dashboard, add a fact in Claim Workspace, or change filters."
+                    ? "No memories yet. Run the demo to see it in action."
                     : "Clear or change your search text."
                 }
+                actionLabel={memories.length === 0 ? "Run the demo" : "Add Information"}
+                actionTo={memories.length === 0 ? "/demo" : "/add"}
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Topic / Property</TableHead>
+                    <TableHead>Topic</TableHead>
                     <TableHead>Value</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Scope</TableHead>
+                    {!simpleView && <TableHead>Scope</TableHead>}
                     <TableHead>Trust</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -394,22 +416,28 @@ export function MemoryExplorerPage() {
                           <div className="font-mono text-xs text-primary">
                             {record.predicate}
                           </div>
-                          <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                            lineage: {formatShortId(record.lineage_id)}
-                          </div>
+                          {!simpleView && (
+                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                              lineage: {formatShortId(record.lineage_id)}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="align-top max-w-[180px]">
                           <div className="break-words font-mono text-xs text-foreground">
                             {record.object_value}
                           </div>
-                          <div className="mt-1 text-[11px] text-muted-foreground">
-                            criticality: {record.criticality}
-                          </div>
+                          {!simpleView && (
+                            <div className="mt-1 text-[11px] text-muted-foreground">
+                              criticality: {record.criticality}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="align-top">
                           <div className="flex flex-col items-start gap-1">
                             <MemoryStatusBadge status={record.status} />
-                            <IntegrityBadge state={record.integrity_state} />
+                            {!simpleView && (
+                              <IntegrityBadge state={record.integrity_state} />
+                            )}
                             {record.needs_review && (
                               <Badge variant="quarantined" className="font-mono">
                                 NEEDS_REVIEW
@@ -417,28 +445,30 @@ export function MemoryExplorerPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="align-top">
-                          <div className="space-y-1">
-                            <Badge variant="outline" className="font-mono">
-                              {record.scope_mode}
-                            </Badge>
-                            {contextTags.length > 0 && (
-                              <div className="flex flex-wrap gap-1">
-                                {contextTags.map((tag) => (
-                                  <Badge
-                                    key={tag}
-                                    variant="secondary"
-                                    className="font-mono text-[11px]"
-                                  >
-                                    {tag}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </TableCell>
+                        {!simpleView && (
+                          <TableCell className="align-top">
+                            <div className="space-y-1">
+                              <Badge variant="outline" className="font-mono">
+                                {record.scope_mode}
+                              </Badge>
+                              {contextTags.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {contextTags.map((tag) => (
+                                    <Badge
+                                      key={tag}
+                                      variant="secondary"
+                                      className="font-mono text-[11px]"
+                                    >
+                                      {tag}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                        )}
                         <TableCell className="align-top font-mono text-xs tabular-nums">
-                          {record.confidence.toFixed(2)}
+                          {Math.round(record.confidence * 100)}%
                         </TableCell>
                       </TableRow>
                     );
@@ -450,6 +480,7 @@ export function MemoryExplorerPage() {
         </Card>
 
         {/* Detail view */}
+        {(!simpleView || selectedMemory !== null) && (
         <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle>Fact Details</CardTitle>
@@ -939,6 +970,7 @@ export function MemoryExplorerPage() {
             )}
           </CardContent>
         </Card>
+        )}
       </div>
     </div>
   );

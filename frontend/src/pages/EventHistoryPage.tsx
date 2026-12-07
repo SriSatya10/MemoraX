@@ -21,7 +21,15 @@ import type {
   RollbackResponse,
 } from "@/api/types";
 import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
+import { GlossaryTerm } from "@/components/shared/GlossaryTerm";
+import {
+  FriendlyEmptyState,
+  MoreOptionsToggle,
+  SkeletonRows,
+} from "@/components/shared/PageHelpers";
+import { useViewMode } from "@/components/layout/ViewModeContext";
 import { StateBanner } from "@/components/shared/StateBanner";
+import { explainDecision } from "@/lib/explain";
 import {
   DecisionBadge,
   EventTypeBadge,
@@ -89,6 +97,10 @@ function formatRollbackErrorMessage(err: ApiError): string {
 }
 
 export function EventHistoryPage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   const [events, setEvents] = useState<MemoryEventRecord[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<ApiError | null>(null);
@@ -312,30 +324,40 @@ export function EventHistoryPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Event History &amp; Undo
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Change Log
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            See every change ever made and safely undo bad updates without
-            deleting history.
+            Every change ever made — older facts are{" "}
+            <GlossaryTerm term="supersede" label="archived as history" />, never
+            deleted, and mistakes can be rolled back.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadEvents()}
-          disabled={loadingList}
-        >
-          {loadingList ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
           )}
-          Refresh
-        </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadEvents()}
+            disabled={loadingList}
+          >
+            {loadingList ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
+      {!simpleView && (
       <Card>
         <CardContent className="pt-5">
           <div className="grid gap-3 md:grid-cols-12 md:items-end">
@@ -404,6 +426,7 @@ export function EventHistoryPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {listError && (
         <StateBanner
@@ -437,29 +460,33 @@ export function EventHistoryPage() {
           </CardHeader>
           <CardContent>
             {loadingList ? (
-              <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading history…
-              </div>
+              <SkeletonRows rows={4} />
             ) : filteredEvents.length === 0 ? (
-              <StateBanner
-                tone="info"
-                title="No governance events found"
-                description="Adjust filters or ingest claims in Claim Workspace to record ledger events."
+              <FriendlyEmptyState
+                title="No changes recorded yet"
+                description="Changes appear here whenever facts are added, updated, modified, or reviewed."
+                actionLabel="Run the demo"
+                actionTo="/demo"
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Seq</TableHead>
-                    <TableHead>Event Type &amp; Decision</TableHead>
-                    <TableHead>Lineage / Actor</TableHead>
-                    <TableHead>Timestamp (UTC)</TableHead>
+                    {!simpleView && <TableHead>Seq</TableHead>}
+                    <TableHead>Outcome</TableHead>
+                    <TableHead>Summary</TableHead>
+                    <TableHead>When</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredEvents.map((evt) => {
                     const isSelected = selectedEventId === evt.event_id;
+                    const explained = evt.decision
+                      ? explainDecision({
+                          decision: evt.decision,
+                          plain_reason: evt.reason,
+                        })
+                      : null;
                     return (
                       <TableRow
                         key={evt.event_id}
@@ -476,33 +503,48 @@ export function EventHistoryPage() {
                           isSelected && "bg-primary/10 hover:bg-primary/15",
                         )}
                       >
-                        <TableCell className="align-top font-mono text-xs tabular-nums">
-                          <div>#{evt.seq_no ?? "—"}</div>
-                          <div className="text-[10px] text-muted-foreground">
-                            {formatShortId(evt.event_id)}
-                          </div>
-                        </TableCell>
+                        {!simpleView && (
+                          <TableCell className="align-top font-mono text-xs tabular-nums">
+                            <div>#{evt.seq_no ?? "—"}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {formatShortId(evt.event_id)}
+                            </div>
+                          </TableCell>
+                        )}
                         <TableCell className="align-top">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <EventTypeBadge eventType={evt.event_type} />
-                            {evt.decision && (
-                              <DecisionBadge decision={evt.decision} />
-                            )}
-                            {evt.is_reverted && (
-                              <Badge variant="reverted" className="font-mono">
-                                REVERTED
-                              </Badge>
-                            )}
-                          </div>
+                          {simpleView && explained ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-semibold text-foreground">
+                                {explained.emoji} {explained.label}
+                              </span>
+                              {evt.is_reverted && (
+                                <Badge variant="reverted">Undone</Badge>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <EventTypeBadge eventType={evt.event_type} />
+                              {evt.decision && (
+                                <DecisionBadge decision={evt.decision} />
+                              )}
+                              {evt.is_reverted && (
+                                <Badge variant="reverted" className="font-mono">
+                                  REVERTED
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
-                        <TableCell className="align-top max-w-[200px] text-xs">
+                        <TableCell className="align-top max-w-[240px] text-xs">
                           <div className="truncate font-medium text-foreground">
                             {evt.reason}
                           </div>
-                          <div className="font-mono text-[11px] text-muted-foreground">
-                            lineage: {formatShortId(evt.primary_lineage_id)} •{" "}
-                            {evt.actor || "system"}
-                          </div>
+                          {!simpleView && (
+                            <div className="font-mono text-[11px] text-muted-foreground">
+                              lineage: {formatShortId(evt.primary_lineage_id)} •{" "}
+                              {evt.actor || "system"}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="align-top whitespace-nowrap font-mono text-xs text-muted-foreground">
                           {formatUtcTimestamp(evt.created_at)}

@@ -307,9 +307,9 @@ export function NovaPayDemoPanel({
                   </p>
                 </div>
                 <Button variant="secondary" size="sm" asChild>
-                  <Link to="/events">
+                  <Link to="/advanced/events">
                     <History className="h-3.5 w-3.5" />
-                    Undo This in Event History
+                    Undo This in Change Log
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
@@ -317,16 +317,16 @@ export function NovaPayDemoPanel({
             ) : (
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/memories">Explore Facts</Link>
+                  <Link to="/advanced/memories">Explore Facts</Link>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/timeline">View Timeline</Link>
+                  <Link to="/advanced/timeline">View Timeline</Link>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/quarantine">Review Quarantine</Link>
+                  <Link to="/advanced/review">Review Quarantine</Link>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/events">View Change History</Link>
+                  <Link to="/advanced/events">View Change Log</Link>
                 </Button>
               </div>
             )}

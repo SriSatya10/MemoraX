@@ -22,6 +22,9 @@ import type {
   MemoryTimelineResponse,
 } from "@/api/types";
 import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
+import { GlossaryTerm } from "@/components/shared/GlossaryTerm";
+import { MoreOptionsToggle } from "@/components/shared/PageHelpers";
+import { useViewMode } from "@/components/layout/ViewModeContext";
 import { StateBanner } from "@/components/shared/StateBanner";
 import {
   DecisionBadge,
@@ -53,6 +56,10 @@ import {
 } from "@/lib/format";
 
 export function TrustLedgerPage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [loadingMemories, setLoadingMemories] = useState(true);
   const [memoriesError, setMemoriesError] = useState<ApiError | null>(null);
@@ -186,30 +193,41 @@ export function TrustLedgerPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Trust Ledger
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Source Trust
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            See the proof behind any fact and whether multiple reports are truly
-            independent or just repeated copies.
+            Inspect <GlossaryTerm term="provenance" label="source proof" /> and
+            spot{" "}
+            <GlossaryTerm term="correlated evidence" label="forwarded rumors" />{" "}
+            vs. independent confirmation.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadMemories()}
-          disabled={loadingMemories}
-        >
-          {loadingMemories ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
           )}
-          Refresh
-        </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadMemories()}
+            disabled={loadingMemories}
+          >
+            {loadingMemories ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Distinct Trust Concepts Explainer & Source Prior API Limitation */}
+      {!simpleView && (
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
@@ -276,8 +294,7 @@ export function TrustLedgerPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Lineage Selector */}
+      )}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">

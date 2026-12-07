@@ -68,45 +68,45 @@ const ALL_STATUSES: MemoryStatus[] = [
 
 const QUICK_ROUTES = [
   {
-    title: "Memory Explorer",
+    title: "All Memories",
     description: "Browse saved facts, environments, proof, and links.",
-    to: "/memories",
+    to: "/advanced/memories",
     icon: Database,
   },
   {
-    title: "Claim Workspace",
+    title: "Add Information",
     description: "Add a new fact, test it safely, then save it.",
-    to: "/claims",
+    to: "/add",
     icon: FilePlus2,
   },
   {
-    title: "Impact Simulator",
+    title: "What Will Break?",
     description: "See what else might break before changing a fact.",
-    to: "/impact",
+    to: "/advanced/impact",
     icon: GitFork,
   },
   {
-    title: "Bitemporal Timeline",
+    title: "Time Travel",
     description: "Compare real-world change dates vs. when we learned them.",
-    to: "/timeline",
+    to: "/advanced/timeline",
     icon: Clock,
   },
   {
-    title: "Trust Ledger",
+    title: "Source Trust",
     description: "Check who reported a fact and spot copied rumors.",
-    to: "/trust",
+    to: "/advanced/trust",
     icon: ShieldCheck,
   },
   {
-    title: "Quarantine",
+    title: "Needs Review",
     description: "Approve or block suspicious facts waiting for review.",
-    to: "/quarantine",
+    to: "/advanced/review",
     icon: ShieldAlert,
   },
   {
-    title: "Event History",
+    title: "Change Log",
     description: "Full change log and safe undo (rollback) controls.",
-    to: "/events",
+    to: "/advanced/events",
     icon: History,
   },
 ];
@@ -545,7 +545,7 @@ export function DashboardPage() {
             <CardDescription>Latest recorded changes</CardDescription>
           </div>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/events">
+            <Link to="/advanced/events">
               View All
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -629,7 +629,7 @@ export function DashboardPage() {
             <CardDescription>Claims held for review</CardDescription>
           </div>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/quarantine">
+            <Link to="/advanced/review">
               Review
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>

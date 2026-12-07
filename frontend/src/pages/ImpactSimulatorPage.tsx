@@ -15,6 +15,8 @@ import type {
 import { StructuredClaimEditor } from "@/components/claims/StructuredClaimEditor";
 import { TriageResultPanel } from "@/components/claims/TriageResultPanel";
 import { ImpactDependencyGraph } from "@/components/impact/ImpactDependencyGraph";
+import { useViewMode } from "@/components/layout/ViewModeContext";
+import { MoreOptionsToggle, SkeletonRows } from "@/components/shared/PageHelpers";
 import { StateBanner } from "@/components/shared/StateBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,10 @@ import {
 } from "@/lib/claimForm";
 
 export function ImpactSimulatorPage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   const [form, setForm] = useState<EditorFormState>(INITIAL_EDITOR_STATE);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
@@ -167,17 +173,25 @@ export function ImpactSimulatorPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Impact Simulator
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            What Will Break?
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Test a proposed change before saving to see what other facts would
-            be affected. Nothing is saved here.
+            Test a proposed change before saving to see which connected systems
+            and facts depend on it.
           </p>
         </div>
-        <Badge variant="outline" className="w-fit font-mono">
-          Preview Only
-        </Badge>
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
+          )}
+          <Badge variant="outline" className="w-fit font-mono">
+            Preview Only
+          </Badge>
+        </div>
       </div>
 
       {/* Optional Prefill from stored ACTIVE memories */}
@@ -209,7 +223,9 @@ export function ImpactSimulatorPage() {
             >
               Start from an Existing Fact (Optional)
             </label>
-            {memoriesError ? (
+            {loadingMemories ? (
+              <SkeletonRows rows={2} />
+            ) : memoriesError ? (
               <StateBanner
                 tone={memoriesError.status === null ? "offline" : "error"}
                 title="Could not load existing facts"
@@ -244,7 +260,8 @@ export function ImpactSimulatorPage() {
             )}
           </div>
 
-          <StructuredClaimEditor
+          {!simpleView && (
+            <StructuredClaimEditor
             form={form}
             setForm={setForm}
             validationErrors={validationErrors}
@@ -271,6 +288,24 @@ export function ImpactSimulatorPage() {
               </div>
             }
           />
+          )}
+
+          {simpleView && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                disabled={simulating}
+                onClick={() => void handleSimulate()}
+              >
+                {simulating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FlaskConical className="h-4 w-4" />
+                )}
+                Check Impact
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

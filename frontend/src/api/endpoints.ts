@@ -24,6 +24,9 @@ import type {
   QuarantineItem,
   QuarantineReviewRequest,
   QuarantineReviewResponse,
+  PythonDemoSeedResponse,
+  RetrieveRequest,
+  RetrieveResponse,
   RollbackPayload,
   RollbackResponse,
 } from "./types";
@@ -159,6 +162,18 @@ export async function seedNovapayDemo(
     "/demo/novapay/seed",
     payload,
   );
+  return data;
+}
+
+export async function seedPythonDemo(): Promise<PythonDemoSeedResponse> {
+  const { data } = await apiClient.post<PythonDemoSeedResponse>("/demo/python/seed");
+  return data;
+}
+
+export async function retrieveMemories(
+  payload: RetrieveRequest,
+): Promise<RetrieveResponse> {
+  const { data } = await apiClient.post<RetrieveResponse>("/retrieve", payload);
   return data;
 }
 

@@ -21,6 +21,9 @@ import type {
   MemoryTimelineResponse,
 } from "@/api/types";
 import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
+import { GlossaryTerm } from "@/components/shared/GlossaryTerm";
+import { MoreOptionsToggle } from "@/components/shared/PageHelpers";
+import { useViewMode } from "@/components/layout/ViewModeContext";
 import { StateBanner } from "@/components/shared/StateBanner";
 import { IntegrityBadge, MemoryStatusBadge } from "@/components/shared/StatusBadges";
 import { BitemporalMatrixView } from "@/components/timeline/BitemporalMatrixView";
@@ -94,6 +97,10 @@ const NOVAPAY_REFERENCE_PRESETS: NovaPayReferencePreset[] = [
 ];
 
 export function BitemporalTimelinePage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   // Lineage selection state
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [loadingMemories, setLoadingMemories] = useState(true);
@@ -257,30 +264,39 @@ export function BitemporalTimelinePage() {
       {/* Header */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Bitemporal Timeline
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Time Travel
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Compare what was true in the real world against what MemoraX knew at
-            any point in time.
+            See what was true at any past date, and what the system believed at
+            the time (<GlossaryTerm term="bitemporal" />).
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadMemoriesList()}
-          disabled={loadingMemories}
-        >
-          {loadingMemories ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
           )}
-          Refresh
-        </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadMemoriesList()}
+            disabled={loadingMemories}
+          >
+            {loadingMemories ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Explanatory Panel */}
+      {!simpleView && (
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -313,6 +329,7 @@ export function BitemporalTimelinePage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Lineage Selector & 2D Timeline Visualization */}
       <Card>

@@ -22,7 +22,15 @@ import type {
 } from "@/api/types";
 import { TriageResultPanel } from "@/components/claims/TriageResultPanel";
 import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
+import { GlossaryTerm } from "@/components/shared/GlossaryTerm";
+import {
+  FriendlyEmptyState,
+  MoreOptionsToggle,
+  SkeletonRows,
+} from "@/components/shared/PageHelpers";
+import { useViewMode } from "@/components/layout/ViewModeContext";
 import { StateBanner } from "@/components/shared/StateBanner";
+import { explainRejectionReason } from "@/lib/explain";
 import {
   EventTypeBadge,
   MemoryStatusBadge,
@@ -68,6 +76,10 @@ interface ReviewDialogState {
 }
 
 export function QuarantinePage() {
+  const { isSimple } = useViewMode();
+  const [showMore, setShowMore] = useState(false);
+  const simpleView = isSimple && !showMore;
+
   const [items, setItems] = useState<QuarantineItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
@@ -278,57 +290,66 @@ export function QuarantinePage() {
       {/* Header */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Quarantine Review
-          </h2>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Needs Review
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Review suspicious or weak claims held here before deciding whether to{" "}
-            <code className="font-mono text-xs">PROMOTE</code> (approve) or{" "}
-            <code className="font-mono text-xs">DISMISS</code> (leave rejected).
+            Suspicious or unclear claims held safely in{" "}
+            <GlossaryTerm term="quarantine" /> until a person decides what to do.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void fetchQueue()}
-          disabled={loading}
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
+        <div className="flex items-center gap-2">
+          {isSimple && (
+            <MoreOptionsToggle
+              open={showMore}
+              onToggle={() => setShowMore((p) => !p)}
+            />
           )}
-          Refresh
-        </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void fetchQueue()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Queue filter tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={queueFilter === "PENDING" ? "default" : "secondary"}
-          onClick={() => setQueueFilter("PENDING")}
-        >
-          Pending Review ({pendingItems.length})
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={queueFilter === "REVIEWED" ? "default" : "secondary"}
-          onClick={() => setQueueFilter("REVIEWED")}
-        >
-          Reviewed History ({reviewedItems.length})
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={queueFilter === "ALL" ? "default" : "secondary"}
-          onClick={() => setQueueFilter("ALL")}
-        >
-          All ({items.length})
-        </Button>
-      </div>
+      {!simpleView && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={queueFilter === "PENDING" ? "default" : "secondary"}
+            onClick={() => setQueueFilter("PENDING")}
+          >
+            Pending Review ({pendingItems.length})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={queueFilter === "REVIEWED" ? "default" : "secondary"}
+            onClick={() => setQueueFilter("REVIEWED")}
+          >
+            Reviewed History ({reviewedItems.length})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={queueFilter === "ALL" ? "default" : "secondary"}
+            onClick={() => setQueueFilter("ALL")}
+          >
+            All ({items.length})
+          </Button>
+        </div>
+      )}
 
       {loadError && (
         <StateBanner
@@ -357,19 +378,17 @@ export function QuarantinePage() {
           </CardHeader>
           <CardContent className="space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
             {loading ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                Loading review queue…
-              </div>
+              <SkeletonRows rows={3} />
             ) : visibleItems.length === 0 ? (
-              <StateBanner
-                tone="info"
+              <FriendlyEmptyState
                 title={
                   queueFilter === "PENDING"
                     ? "Nothing waiting for review"
                     : "No items in this view"
                 }
-                description="Weak or risky claims blocked during saving will show up here."
+                description="Weak or unclear claims held during ingestion appear here. Run the demo to see a blocked Slack rumor."
+                actionLabel="Run the demo"
+                actionTo="/demo"
               />
             ) : (
               visibleItems.map((item) => {
@@ -405,7 +424,9 @@ export function QuarantinePage() {
 
                     {item.memory.rejection_reason && (
                       <p className="text-amber-300 line-clamp-2">
-                        {item.memory.rejection_reason}
+                        {simpleView
+                          ? explainRejectionReason(item.memory.rejection_reason)
+                          : item.memory.rejection_reason}
                       </p>
                     )}
 

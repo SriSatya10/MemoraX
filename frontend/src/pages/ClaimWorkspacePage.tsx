@@ -1,14 +1,13 @@
 import { useState } from "react";
 import {
-  AlertTriangle,
-  ArrowDownToLine,
   CheckCircle2,
+  ChevronDown,
   FlaskConical,
   Loader2,
   RotateCcw,
   Send,
-  Sparkles,
 } from "lucide-react";
+import { useOutletContext } from "react-router-dom";
 
 import { normalizeApiError, type ApiError } from "@/api/client";
 import {
@@ -16,16 +15,11 @@ import {
   ingestClaim,
   simulateClaimImpact,
 } from "@/api/endpoints";
-import type {
-  ClaimExtractionResponse,
-  ExtractedClaimCandidate,
-  IngestResponse,
-} from "@/api/types";
+import type { EvidenceType, IngestResponse } from "@/api/types";
+import type { AppShellOutletContext } from "@/components/layout/AppShell";
 import { StructuredClaimEditor } from "@/components/claims/StructuredClaimEditor";
 import { TriageResultPanel } from "@/components/claims/TriageResultPanel";
-import { CollapsibleJson } from "@/components/shared/CollapsibleJson";
 import { StateBanner } from "@/components/shared/StateBanner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,130 +28,221 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  contextMapToRows,
   INITIAL_EDITOR_STATE,
-  isValidUtcIsoTimestamp,
+  contextMapToRows,
   makeRowId,
-  REGISTERED_SOURCE_EXAMPLES,
   validateAndBuildIngestRequest,
   type EditorFormState,
 } from "@/lib/claimForm";
 
+const FRIENDLY_SOURCES: {
+  value: string;
+  label: string;
+  evidenceType: EvidenceType;
+}[] = [
+  {
+    value: "senior_engineer",
+    label: "Senior engineer (trust 84%)",
+    evidenceType: "DIRECT_ASSERTION",
+  },
+  {
+    value: "telemetry_log",
+    label: "System telemetry log (trust 90%)",
+    evidenceType: "DIRECT_LOG",
+  },
+  {
+    value: "security_audit",
+    label: "Security audit report (trust 95%)",
+    evidenceType: "SIGNED_SPEC",
+  },
+  {
+    value: "official_rfc",
+    label: "Official engineering spec (trust 92%)",
+    evidenceType: "SIGNED_SPEC",
+  },
+  {
+    value: "oncall_alert",
+    label: "On-call monitoring alert (trust 78%)",
+    evidenceType: "DIRECT_LOG",
+  },
+  {
+    value: "chat_slack",
+    label: "Slack / informal chat rumor (trust 35%)",
+    evidenceType: "HEARSAY_RUMOR",
+  },
+];
+
+function localFallbackParse(
+  rawText: string,
+  envSelection: string,
+  sourceName: string,
+  evidenceType: EvidenceType,
+): EditorFormState {
+  const cleaned = rawText.trim();
+  const isPython = /python|runtime|version/i.test(cleaned);
+  const versionMatch = cleaned.match(/\b(\d+\.\d+(?:\.\d+)?)\b/);
+  const subjectMatch = cleaned.match(/\b(server[_\s-]?a|srv-a|billing[_\s-]?service|authservice|api[_\s-]?gateway)\b/i);
+
+  const detectedEnv =
+    envSelection !== "UNSPECIFIED"
+      ? envSelection
+      : /\bstaging\b|\bstg\b/i.test(cleaned)
+        ? "staging"
+        : /\bprod\b|\bproduction\b/i.test(cleaned)
+          ? "prod"
+          : /\bdev\b|\bdevelopment\b/i.test(cleaned)
+            ? "dev"
+            : "";
+
+  const subject = subjectMatch
+    ? subjectMatch[1]
+    : cleaned.split(/\s+/).slice(0, 2).join("_").replace(/[^a-zA-Z0-9_-]/g, "") ||
+      "note_subject";
+  const predicate = isPython ? "runtime" : "fact_value";
+  const objectValue = versionMatch
+    ? versionMatch[1]
+    : cleaned.split(/\s+/).slice(-1)[0].replace(/[.,;!?]+$/, "") || cleaned;
+
+  return {
+    ...INITIAL_EDITOR_STATE,
+    subject,
+    predicate,
+    object_value: objectValue,
+    raw_statement: cleaned,
+    scope_mode: detectedEnv ? "EXPLICIT" : "UNSPECIFIED",
+    contextRows: detectedEnv
+      ? [{ id: makeRowId(), key: "env", valuesText: detectedEnv }]
+      : [],
+    source_name: sourceName,
+    evidence_type: evidenceType,
+    origin_ref: `web-${Date.now().toString(36)}`,
+    evidence_raw_text: cleaned,
+  };
+}
+
 export function ClaimWorkspacePage() {
-  // Stage A: Extraction state
-  const [extractText, setExtractText] = useState("");
-  const [sourceHint, setSourceHint] = useState("");
-  const [referenceTime, setReferenceTime] = useState("");
-  const [extracting, setExtracting] = useState(false);
-  const [extractionError, setExtractionError] = useState<ApiError | null>(null);
-  const [extractionValidationError, setExtractionValidationError] = useState<
-    string | null
-  >(null);
-  const [extractionResult, setExtractionResult] =
-    useState<ClaimExtractionResponse | null>(null);
+  const { refreshHealth } = useOutletContext<AppShellOutletContext>();
+  const [noteText, setNoteText] = useState("");
+  const [sourceName, setSourceName] = useState("senior_engineer");
+  const [envChoice, setEnvChoice] = useState("prod");
+  const [showManualFields, setShowManualFields] = useState(false);
 
-  // Stage B: Editor state
-  const [form, setForm] = useState<EditorFormState>(INITIAL_EDITOR_STATE);
-  const [loadedCandidateNotice, setLoadedCandidateNotice] = useState<
-    string | null
-  >(null);
+  const [form, setForm] = useState<EditorFormState>({
+    ...INITIAL_EDITOR_STATE,
+    source_name: "senior_engineer",
+    evidence_type: "DIRECT_ASSERTION",
+    origin_ref: "manual-check",
+  });
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
-
-  // Stage C: Simulation & Ingest state
   const [submittingMode, setSubmittingMode] = useState<
-    "simulation" | "ingest" | null
+    "checking" | "saving" | null
   >(null);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
+  const [previewInfo, setPreviewInfo] = useState<string | null>(null);
   const [triageResult, setTriageResult] = useState<{
     mode: "simulation" | "ingest";
     data: IngestResponse;
   } | null>(null);
 
-  const handleExtract = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setExtractionError(null);
-    setExtractionValidationError(null);
+  const selectedSourceMeta =
+    FRIENDLY_SOURCES.find((s) => s.value === sourceName) ?? FRIENDLY_SOURCES[0];
 
-    if (!extractText.trim()) {
-      setExtractionValidationError("Enter natural-language text to extract.");
-      return;
-    }
-
-    if (referenceTime.trim() && !isValidUtcIsoTimestamp(referenceTime)) {
-      setExtractionValidationError(
-        "Reference time must be an ISO-8601 timestamp with explicit UTC timezone (e.g. 2026-12-01T12:00:00Z).",
-      );
-      return;
-    }
-
-    setExtracting(true);
-    try {
-      const response = await extractClaims({
-        raw_text: extractText.trim(),
-        source_hint: sourceHint.trim() || null,
-        reference_time: referenceTime.trim() || null,
-      });
-      setExtractionResult(response);
-    } catch (err) {
-      setExtractionError(normalizeApiError(err));
-      setExtractionResult(null);
-    } finally {
-      setExtracting(false);
-    }
-  };
-
-  const handleLoadCandidate = (
-    candidate: ExtractedClaimCandidate,
-    index: number,
-  ) => {
-    const c = candidate.claim;
+  const handleSourceChange = (nextSource: string) => {
+    setSourceName(nextSource);
+    const meta = FRIENDLY_SOURCES.find((s) => s.value === nextSource);
     setForm((prev) => ({
       ...prev,
-      subject: c.subject,
-      predicate: c.predicate,
-      object_value: c.object_value,
-      raw_statement: c.raw_statement,
-      scope_mode: c.scope_mode,
-      contextRows: contextMapToRows(c.context),
-      valid_from: c.valid_from ?? "",
-      valid_to: c.valid_to ?? "",
-      criticality: c.criticality,
-      dependsOnRows: c.depends_on.map((dep) => ({
-        id: makeRowId(),
-        subject: dep.subject,
-        predicate: dep.predicate,
-        relation_type: dep.relation_type,
-      })),
-      source_name:
-        prev.source_name ||
-        (candidate.source_attribution &&
-        REGISTERED_SOURCE_EXAMPLES.includes(candidate.source_attribution)
-          ? candidate.source_attribution
-          : "") ||
-        sourceHint.trim() ||
-        candidate.source_attribution ||
-        "",
-      evidence_raw_text: candidate.evidence_span || c.raw_statement,
+      source_name: nextSource,
+      evidence_type: meta?.evidenceType ?? prev.evidence_type,
     }));
-    setValidationErrors([]);
-    setSubmitError(null);
-    setTriageResult(null);
-    setLoadedCandidateNotice(
-      `Candidate #${index + 1} (${c.subject}.${c.predicate}) loaded into the Claim Editor for review. Nothing has been simulated or committed.`,
-    );
   };
 
-  const handleSimulate = async () => {
+  const handleCheckIt = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSubmitError(null);
-    const { payload, errors } = validateAndBuildIngestRequest(form, true);
+    setPreviewInfo(null);
+    setValidationErrors([]);
+
+    let workingForm = { ...form };
+    const hasManualStructured =
+      showManualFields &&
+      workingForm.subject.trim() &&
+      workingForm.predicate.trim() &&
+      workingForm.object_value.trim();
+
+    if (!hasManualStructured) {
+      if (!noteText.trim()) {
+        setValidationErrors([
+          "Paste a note, message, or log line above — or expand Edit fields manually.",
+        ]);
+        return;
+      }
+
+      setSubmittingMode("checking");
+      try {
+        // Optional AI read-only extraction; falls back cleanly to deterministic parser if offline/unconfigured
+        const extracted = await extractClaims({
+          raw_text: noteText.trim(),
+          source_hint: sourceName,
+          context_hint:
+            envChoice !== "UNSPECIFIED" ? { env: [envChoice] } : null,
+        });
+        const cand = extracted.candidates[0];
+        if (cand) {
+          const c = cand.claim;
+          workingForm = {
+            ...INITIAL_EDITOR_STATE,
+            subject: c.subject,
+            predicate: c.predicate,
+            object_value: c.object_value,
+            raw_statement: c.raw_statement,
+            scope_mode:
+              envChoice !== "UNSPECIFIED" ? "EXPLICIT" : c.scope_mode,
+            contextRows:
+              envChoice !== "UNSPECIFIED"
+                ? [{ id: makeRowId(), key: "env", valuesText: envChoice }]
+                : contextMapToRows(c.context),
+            valid_from: c.valid_from ?? "",
+            valid_to: c.valid_to ?? "",
+            criticality: c.criticality,
+            source_name: sourceName,
+            evidence_type: selectedSourceMeta.evidenceType,
+            origin_ref: `web-${Date.now().toString(36)}`,
+            evidence_raw_text: cand.evidence_span || c.raw_statement,
+          };
+        } else {
+          workingForm = localFallbackParse(
+            noteText,
+            envChoice,
+            sourceName,
+            selectedSourceMeta.evidenceType,
+          );
+        }
+      } catch {
+        workingForm = localFallbackParse(
+          noteText,
+          envChoice,
+          sourceName,
+          selectedSourceMeta.evidenceType,
+        );
+        setPreviewInfo(
+          "Parsed locally without AI key. Expand Edit fields manually if you want to adjust fields before saving.",
+        );
+      }
+      setForm(workingForm);
+    }
+
+    const { payload, errors } = validateAndBuildIngestRequest(workingForm, true);
     setValidationErrors(errors);
     if (!payload) {
+      setSubmittingMode(null);
       return;
     }
-    setSubmittingMode("simulation");
+
+    setSubmittingMode("checking");
     try {
       const response = await simulateClaimImpact(payload);
       setTriageResult({ mode: "simulation", data: response });
@@ -168,17 +253,17 @@ export function ClaimWorkspacePage() {
     }
   };
 
-  const handleIngest = async () => {
+  const handleSaveIt = async () => {
     setSubmitError(null);
     const { payload, errors } = validateAndBuildIngestRequest(form, false);
     setValidationErrors(errors);
-    if (!payload) {
-      return;
-    }
-    setSubmittingMode("ingest");
+    if (!payload) return;
+
+    setSubmittingMode("saving");
     try {
       const response = await ingestClaim(payload);
       setTriageResult({ mode: "ingest", data: response });
+      await refreshHealth();
     } catch (err) {
       setSubmitError(normalizeApiError(err));
     } finally {
@@ -186,325 +271,215 @@ export function ClaimWorkspacePage() {
     }
   };
 
-  const handleResetEditor = () => {
-    setForm(INITIAL_EDITOR_STATE);
+  const handleReset = () => {
+    setNoteText("");
     setValidationErrors([]);
     setSubmitError(null);
+    setPreviewInfo(null);
     setTriageResult(null);
-    setLoadedCandidateNotice(null);
+    setForm({
+      ...INITIAL_EDITOR_STATE,
+      source_name: sourceName,
+      evidence_type: selectedSourceMeta.evidenceType,
+      origin_ref: `web-${Date.now().toString(36)}`,
+    });
   };
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
-          Add or Test a Fact
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Turn notes into a structured fact, preview what would happen, and save
-          it safely.
-        </p>
+    <div className="mx-auto max-w-[1100px] space-y-6 py-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            Add Information
+          </h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            Paste a message or log line, check what MemoraX will decide safely
+            first, then choose whether to save it.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleReset}>
+          <RotateCcw className="h-4 w-4" />
+          Clear
+        </Button>
       </div>
 
-      {/* STAGE A: Claim Extraction */}
-      <Card>
+      {/* Simple Primary Input Card */}
+      <Card className="rounded-xl border border-border bg-surface">
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-primary" />
-                Step 1 — Pull Facts from Text (Optional AI Helper)
-              </CardTitle>
-              <CardDescription>
-                Reads your note and suggests structured facts. Nothing is saved
-                yet.
-              </CardDescription>
-            </div>
-          </div>
+          <CardTitle className="text-lg">Check a new note or claim</CardTitle>
+          <CardDescription>
+            Always previews first — nothing is saved until you click Save it.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleExtract} className="space-y-4">
+          <form onSubmit={(e) => void handleCheckIt(e)} className="space-y-4">
             <div className="space-y-1.5">
               <label
-                htmlFor="extract-raw-text"
-                className="text-xs font-medium text-foreground"
+                htmlFor="add-note-textarea"
+                className="text-sm font-medium text-foreground"
               >
-                Paste Note, Message, or Document *
+                Paste a note, message or log line
               </label>
               <Textarea
-                id="extract-raw-text"
-                value={extractText}
-                onChange={(e) => setExtractText(e.target.value)}
-                placeholder="Paste architecture notes, incident updates, or team messages here…"
+                id="add-note-textarea"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
                 rows={4}
+                placeholder='Example: "Server A migrated to Python 3.12 in production" or "Staging Server A runs 3.11"'
+                className="text-base"
               />
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="extract-source-hint"
-                  className="text-xs font-medium text-muted-foreground"
+                  htmlFor="add-source-select"
+                  className="text-sm font-medium text-foreground"
                 >
-                  Who Wrote This? (optional)
+                  Who reported this?
                 </label>
-                <Input
-                  id="extract-source-hint"
-                  value={sourceHint}
-                  onChange={(e) => setSourceHint(e.target.value)}
-                  placeholder="e.g. official_rfc or team_chat"
-                />
+                <Select
+                  id="add-source-select"
+                  value={sourceName}
+                  onChange={(e) => handleSourceChange(e.target.value)}
+                >
+                  {FRIENDLY_SOURCES.map((src) => (
+                    <option key={src.value} value={src.value}>
+                      {src.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
+
               <div className="space-y-1.5">
                 <label
-                  htmlFor="extract-reference-time"
-                  className="text-xs font-medium text-muted-foreground"
+                  htmlFor="add-env-select"
+                  className="text-sm font-medium text-foreground"
                 >
-                  Reference Date/Time (optional)
+                  Environment
                 </label>
-                <Input
-                  id="extract-reference-time"
-                  value={referenceTime}
-                  onChange={(e) => setReferenceTime(e.target.value)}
-                  placeholder="e.g. 2026-12-01T12:00:00Z"
-                  className="font-mono"
-                />
+                <Select
+                  id="add-env-select"
+                  value={envChoice}
+                  onChange={(e) => setEnvChoice(e.target.value)}
+                >
+                  <option value="prod">Production (prod)</option>
+                  <option value="staging">Staging (staging)</option>
+                  <option value="dev">Development (dev)</option>
+                  <option value="UNSPECIFIED">
+                    Not specified (triggers ambiguity check)
+                  </option>
+                </Select>
               </div>
             </div>
 
-            {extractionValidationError && (
-              <StateBanner
-                tone="warning"
-                title="Extraction input invalid"
-                description={extractionValidationError}
-              />
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                <span>Try:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNoteText("Server A migrated to Python 3.12 in prod.");
+                    handleSourceChange("telemetry_log");
+                    setEnvChoice("prod");
+                  }}
+                  className="rounded-md border border-border bg-background/60 px-2.5 py-1 hover:text-foreground"
+                >
+                  Verified telemetry update
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNoteText("Server A is still on Python 3.10.");
+                    handleSourceChange("chat_slack");
+                    setEnvChoice("prod");
+                  }}
+                  className="rounded-md border border-border bg-background/60 px-2.5 py-1 hover:text-foreground"
+                >
+                  Low-trust Slack rumor
+                </button>
+              </div>
 
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                AI reading is optional (needs a Gemini key); you can type facts directly below anytime.
-              </p>
-              <Button type="submit" variant="secondary" disabled={extracting}>
-                {extracting ? (
+              <Button
+                type="submit"
+                size="lg"
+                disabled={submittingMode !== null}
+              >
+                {submittingMode === "checking" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Sparkles className="h-4 w-4" />
+                  <FlaskConical className="h-4 w-4" />
                 )}
-                Find Facts in Text
+                Check it
               </Button>
             </div>
           </form>
 
-          {extractionError && (
-            <StateBanner
-              tone={
-                extractionError.status === null
-                  ? "offline"
-                  : extractionError.status === 503
-                    ? "warning"
-                    : "error"
-              }
-              title={
-                extractionError.status === 503
-                  ? "AI Text Reader Not Configured (503)"
-                  : extractionError.status === null
-                    ? "Backend Offline"
-                    : `Could Not Read Text (${extractionError.code})`
-              }
-              description={
-                extractionError.status === 503
-                  ? `${extractionError.message}. Type the fact directly in Step 2 below instead.`
-                  : extractionError.message
-              }
-            />
-          )}
-
-          {extractionResult && (
-            <div className="space-y-3 rounded-md border border-border bg-background/50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Badge variant="active" className="font-mono">
-                    {extractionResult.candidates.length} found
-                  </Badge>
-                  <Badge variant="outline" className="font-mono">
-                    model: {extractionResult.model_used}
-                  </Badge>
-                  <Badge variant="secondary" className="font-mono">
-                    not saved
-                  </Badge>
-                </div>
-                <span className="text-[11px] text-amber-300">
-                  AI certainty only shows how clearly it read the text — NOT whether the claim is true or trusted.
-                </span>
-              </div>
-
-              {extractionResult.warnings.length > 0 && (
-                <StateBanner
-                  tone="warning"
-                  title="Notes from AI Reader"
-                  description={extractionResult.warnings.join(" | ")}
-                />
-              )}
-
-              {extractionResult.candidates.length === 0 ? (
-                <StateBanner
-                  tone="info"
-                  title="No facts found"
-                  description="No clear facts were found in that text. Type the details below instead."
-                />
-              ) : (
-                <div className="space-y-3">
-                  {extractionResult.candidates.map((cand, idx) => (
-                    <div
-                      key={`${cand.claim.subject}-${cand.claim.predicate}-${idx}`}
-                      className="rounded-md border border-border bg-surface p-3.5 space-y-2 text-xs"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="font-mono text-primary font-semibold">
-                            {cand.claim.subject}.{cand.claim.predicate}
-                          </p>
-                          <p className="text-sm font-medium text-foreground">
-                            {cand.claim.object_value}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="font-mono">
-                            Reading Certainty:{" "}
-                            {(cand.extraction_confidence * 100).toFixed(0)}%
-                          </Badge>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleLoadCandidate(cand, idx)}
-                          >
-                            <ArrowDownToLine className="h-3.5 w-3.5" />
-                            Use This Fact
-                          </Button>
-                        </div>
-                      </div>
-
-                      <p className="text-muted-foreground">
-                        <strong className="text-foreground">Evidence span:</strong>{" "}
-                        &ldquo;{cand.evidence_span}&rdquo;
-                      </p>
-
-                      {cand.ambiguity_warnings.length > 0 && (
-                        <div className="text-amber-300">
-                          <strong>Ambiguity:</strong>{" "}
-                          {cand.ambiguity_warnings.join("; ")}
-                        </div>
-                      )}
-                      {cand.uncertainty_notes.length > 0 && (
-                        <div className="text-muted-foreground">
-                          <strong>Uncertainty notes:</strong>{" "}
-                          {cand.uncertainty_notes.join("; ")}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <CollapsibleJson
-                label="Raw Extraction Response JSON"
-                data={extractionResult}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* STAGE B: Manual Structured Claim Editor */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>Step 2 — Review, Preview, and Save Fact</CardTitle>
-              <CardDescription>
-                Fill in or edit the fact and its proof. Blank timestamps stay empty instead of being guessed.
-              </CardDescription>
-            </div>
-            <Button
+          {/* Collapsible Structured Fields Editor */}
+          <div className="border-t border-border pt-3">
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleResetEditor}
+              onClick={() => setShowManualFields((prev) => !prev)}
+              aria-expanded={showManualFields}
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Clear Form
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {loadedCandidateNotice && (
-            <StateBanner
-              tone="info"
-              title="Draft Loaded — Review Before Saving"
-              description={loadedCandidateNotice}
-            />
-          )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showManualFields ? "rotate-180" : ""}`}
+              />
+              Edit fields manually
+            </button>
 
-          <StructuredClaimEditor
-            form={form}
-            setForm={setForm}
-            validationErrors={validationErrors}
-            idPrefix="claims"
-            footer={
-              <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={form.confirm_high_impact}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        confirm_high_impact: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 rounded border-border accent-sky-400"
-                  />
-                  <span>
-                    Confirm high-impact save (
-                    <code className="font-mono">confirm_high_impact</code>)
-                  </span>
-                </label>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={submittingMode !== null}
-                    onClick={() => void handleSimulate()}
-                  >
-                    {submittingMode === "simulation" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <FlaskConical className="h-4 w-4" />
-                    )}
-                    Preview Outcome (Dry Run)
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="default"
-                    disabled={submittingMode !== null}
-                    onClick={() => void handleIngest()}
-                  >
-                    {submittingMode === "ingest" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                    Save Fact
-                  </Button>
-                </div>
+            {showManualFields && (
+              <div className="mt-4">
+                <StructuredClaimEditor
+                  form={form}
+                  setForm={setForm}
+                  validationErrors={validationErrors}
+                  idPrefix="claims"
+                  footer={
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                      <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={form.confirm_high_impact}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              confirm_high_impact: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 rounded border-border accent-sky-400"
+                        />
+                        <span>Confirm high-impact save</span>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={submittingMode !== null}
+                        onClick={() => void handleCheckIt()}
+                      >
+                        Check structured fields
+                      </Button>
+                    </div>
+                  }
+                />
               </div>
-            }
-          />
+            )}
+          </div>
         </CardContent>
       </Card>
+
+      {validationErrors.length > 0 && (
+        <StateBanner
+          tone="warning"
+          title="Check input fields"
+          description={validationErrors.join(" ")}
+        />
+      )}
+
+      {previewInfo && (
+        <StateBanner tone="info" title="Parsed locally" description={previewInfo} />
+      )}
 
       {submitError && (
         <StateBanner
@@ -512,32 +487,50 @@ export function ClaimWorkspacePage() {
           title={
             submitError.status === null
               ? "Backend Offline"
-              : `Could Not Save (${submitError.code})`
+              : `Check Failed (${submitError.code})`
           }
           description={submitError.message}
         />
       )}
 
+      {/* Dry-Run Preview Result + Primary "Save it" Button */}
       {triageResult && (
-        <TriageResultPanel
-          result={triageResult.data}
-          mode={triageResult.mode}
-          onEnableHighImpactConfirm={() =>
-            setForm((p) => ({ ...p, confirm_high_impact: true }))
-          }
-        />
-      )}
+        <div className="space-y-4">
+          <TriageResultPanel
+            result={triageResult.data}
+            mode={triageResult.mode}
+            onEnableHighImpactConfirm={() =>
+              setForm((p) => ({ ...p, confirm_high_impact: true }))
+            }
+          />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-1">
-        <span className="flex items-center gap-1.5">
-          <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-          Step 1 (AI reader) and Preview never save anything.
-        </span>
-        <span className="flex items-center gap-1.5">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-          Facts are saved only when you click Save Fact.
-        </span>
-      </div>
+          {!triageResult.data.committed && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/35 bg-primary/10 px-5 py-4">
+              <div className="flex items-center gap-2 text-sm text-foreground">
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                <span>
+                  Preview ready ({form.subject}.{form.predicate} ={" "}
+                  <strong>{form.object_value}</strong>). Save it to commit this
+                  outcome to MemoraX.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="lg"
+                disabled={submittingMode !== null}
+                onClick={() => void handleSaveIt()}
+              >
+                {submittingMode === "saving" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                Save it
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
