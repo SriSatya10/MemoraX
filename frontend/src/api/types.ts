@@ -377,3 +377,27 @@ export interface DemoResetResponse {
   sources_count: number;
 }
 
+export interface AuthUser {
+  sub: string;
+  email: string;
+  name?: string | null;
+  picture?: string | null;
+}
+
+export interface AuthConfigResponse {
+  auth_enabled: boolean;
+  google_client_id?: string | null;
+}
+
+export interface AuthSessionResponse {
+  access_token: string;
+  token_type: "bearer";
+  expires_in: number;
+  user: AuthUser;
+}
+
+export interface AuthMeResponse {
+  auth_enabled: boolean;
+  user?: AuthUser | null;
+}
+

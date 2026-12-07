@@ -3,14 +3,15 @@
 import threading
 from typing import Optional
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.dependencies import build_container
-from app.api.routes import claims, demo, events, health, memories, quarantine
+from app.api.dependencies import build_container, require_authenticated_user
+from app.api.routes import auth, claims, demo, events, health, memories, quarantine
 from app.config import get_settings
 from app.repositories.base import MemoryRepository, RepositoryError
+from app.services.auth import GoogleTokenVerifier
 from app.services.event_ledger import EventLedgerError
 from app.services.extractor import (
     ClaimExtractor,
@@ -30,12 +31,22 @@ from app.services.temporal_engine import TemporalConflictError, TemporalValidati
 from app.services.triage_kernel import TriageError, UnknownSourceError
 
 
+def _parse_allowed_origins(raw: str) -> list[str]:
+    origins = [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+    return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
 def create_app(
     repo: Optional[MemoryRepository] = None,
     extractor: Optional[ClaimExtractor] = None,
     demo_mode: Optional[bool] = None,
+    google_auth_enabled: Optional[bool] = None,
+    google_client_id: Optional[str] = None,
+    auth_secret_key: Optional[str] = None,
+    google_verifier: Optional[GoogleTokenVerifier] = None,
 ) -> FastAPI:
     """Create and configure a FastAPI application backed by MemoraX services."""
+    settings = get_settings()
     application = FastAPI(
         title="MemoraX Governance API",
         version="0.1.0",
@@ -44,16 +55,23 @@ def create_app(
 
     application.state.container = build_container(repo=repo, extractor=extractor)
     application.state.demo_mode_enabled = (
-        demo_mode if demo_mode is not None else get_settings().demo_mode_enabled
+        demo_mode if demo_mode is not None else settings.demo_mode_enabled
     )
     application.state.demo_lock = threading.Lock()
+    application.state.google_auth_enabled = (
+        google_auth_enabled if google_auth_enabled is not None else settings.google_auth_enabled
+    )
+    application.state.google_client_id = (
+        google_client_id if google_client_id is not None else settings.google_client_id
+    )
+    application.state.auth_secret_key = (
+        auth_secret_key if auth_secret_key is not None else settings.auth_secret_key
+    )
+    application.state.google_verifier = google_verifier
 
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ],
+        allow_origins=_parse_allowed_origins(settings.allowed_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -108,12 +126,14 @@ def create_app(
     async def handle_extraction_error(_: Request, exc: ExtractionError) -> JSONResponse:
         return JSONResponse(status_code=502, content={"detail": str(exc)})
 
+    auth_guard = [Depends(require_authenticated_user)]
     application.include_router(health.router)
-    application.include_router(claims.router)
-    application.include_router(memories.router)
-    application.include_router(events.router)
-    application.include_router(quarantine.router)
-    application.include_router(demo.router)
+    application.include_router(auth.router)
+    application.include_router(claims.router, dependencies=auth_guard)
+    application.include_router(memories.router, dependencies=auth_guard)
+    application.include_router(events.router, dependencies=auth_guard)
+    application.include_router(quarantine.router, dependencies=auth_guard)
+    application.include_router(demo.router, dependencies=auth_guard)
 
     return application
 

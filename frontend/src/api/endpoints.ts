@@ -1,5 +1,8 @@
 import { apiClient } from "./client";
 import type {
+  AuthConfigResponse,
+  AuthMeResponse,
+  AuthSessionResponse,
   BitemporalQueryRequest,
   BitemporalQueryResponse,
   ClaimExtractionRequest,
@@ -162,5 +165,32 @@ export async function seedNovapayDemo(
 export async function resetDemoWorkspace(): Promise<DemoResetResponse> {
   const { data } = await apiClient.post<DemoResetResponse>("/demo/reset");
   return data;
+}
+
+export async function getAuthConfig(): Promise<AuthConfigResponse> {
+  const { data } = await apiClient.get<AuthConfigResponse>("/auth/config");
+  return data;
+}
+
+export async function loginWithGoogle(
+  credential: string,
+): Promise<AuthSessionResponse> {
+  const { data } = await apiClient.post<AuthSessionResponse>("/auth/google", {
+    credential,
+  });
+  return data;
+}
+
+export async function getCurrentUser(): Promise<AuthMeResponse> {
+  const { data } = await apiClient.get<AuthMeResponse>("/auth/me");
+  return data;
+}
+
+export async function logoutAuth(): Promise<void> {
+  try {
+    await apiClient.post("/auth/logout");
+  } catch {
+    // Stateless JWT logout; clear local token regardless
+  }
 }
 

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     gemini_cache_enabled: bool = False
     demo_mode_enabled: bool = False
     evaluator_seed_allowed: bool = False
+    google_auth_enabled: bool = False
+    google_client_id: Optional[str] = None
+    auth_secret_key: Optional[str] = None
+    auth_token_ttl_seconds: int = 86400
+    allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
 
 @lru_cache(maxsize=1)

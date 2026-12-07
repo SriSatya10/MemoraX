@@ -65,6 +65,33 @@ export function normalizeApiError(error: unknown): ApiError {
   return new ApiError("An unknown API error occurred.", null, "UNKNOWN_ERROR", error);
 }
 
+const AUTH_TOKEN_STORAGE_KEY = "memorax_auth_token";
+export const AUTH_EXPIRED_EVENT = "memorax:auth-expired";
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string): void {
+  try {
+    window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+export function clearStoredAuthToken(): void {
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
@@ -74,8 +101,26 @@ export const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAuthToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(normalizeApiError(error)),
+  (error: unknown) => {
+    const normalized = normalizeApiError(error);
+    if (normalized.status === 401) {
+      const reqUrl = axios.isAxiosError(error) ? error.config?.url ?? "" : "";
+      if (!reqUrl.includes("/auth/google")) {
+        clearStoredAuthToken();
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      }
+    }
+    return Promise.reject(normalized);
+  },
 );
 

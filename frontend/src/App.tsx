@@ -2,6 +2,8 @@ import { Suspense, lazy } from "react";
 import { Loader2 } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { AuthProvider } from "@/components/auth/AuthContext";
+import { GoogleSignInGate } from "@/components/auth/GoogleSignInGate";
 import { AppShell } from "@/components/layout/AppShell";
 
 const DashboardPage = lazy(() =>
@@ -54,23 +56,27 @@ function RouteLoadingFallback() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route index element={<DashboardPage />} />
-            <Route path="memories" element={<MemoryExplorerPage />} />
-            <Route path="claims" element={<ClaimWorkspacePage />} />
-            <Route path="impact" element={<ImpactSimulatorPage />} />
-            <Route path="timeline" element={<BitemporalTimelinePage />} />
-            <Route path="trust" element={<TrustLedgerPage />} />
-            <Route path="quarantine" element={<QuarantinePage />} />
-            <Route path="events" element={<EventHistoryPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <AuthProvider>
+      <GoogleSignInGate>
+        <BrowserRouter>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="memories" element={<MemoryExplorerPage />} />
+                <Route path="claims" element={<ClaimWorkspacePage />} />
+                <Route path="impact" element={<ImpactSimulatorPage />} />
+                <Route path="timeline" element={<BitemporalTimelinePage />} />
+                <Route path="trust" element={<TrustLedgerPage />} />
+                <Route path="quarantine" element={<QuarantinePage />} />
+                <Route path="events" element={<EventHistoryPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </GoogleSignInGate>
+    </AuthProvider>
   );
 }
 

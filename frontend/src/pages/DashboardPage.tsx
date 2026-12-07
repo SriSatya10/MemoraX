@@ -246,32 +246,6 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Dashboard
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Overview of saved facts, recent changes, and items waiting for
-            review.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadDashboard()}
-          disabled={loading}
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          Refresh
-        </Button>
-      </div>
-
       {/* Offline state */}
       {isOffline && (
         <StateBanner
@@ -283,91 +257,6 @@ export function DashboardPage() {
           }
         />
       )}
-
-      {/* Brief Plain-Language Project Explanation */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Info className="h-4 w-4 text-primary" />
-            What MemoraX Does
-          </CardTitle>
-          <CardDescription>
-            A safe, time-aware notebook for AI memory—so facts are verified,
-            separated by environment, and easy to undo without losing history.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs text-muted-foreground">
-            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
-              <p className="font-semibold text-foreground">1. Blocks Rumors</p>
-              <p>
-                Weak or unverified claims go to Quarantine instead of
-                overwriting trusted facts.
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
-              <p className="font-semibold text-foreground">
-                2. Separates Contexts
-              </p>
-              <p>
-                Rules for different places (like Production vs. Staging) stay
-                active side by side.
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
-              <p className="font-semibold text-foreground">
-                3. Tracks Two Clocks
-              </p>
-              <p>
-                Remembers when a fact changed in real life vs. when the system
-                found out.
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
-              <p className="font-semibold text-foreground">
-                4. Safe Undo &amp; Preview
-              </p>
-              <p>
-                Shows what depends on a fact before editing, and undoes mistakes
-                without erasing history.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Quick navigation */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Pages</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {QUICK_ROUTES.map((route) => {
-              const Icon = route.icon;
-              return (
-                <Link
-                  key={route.to}
-                  to={route.to}
-                  className="group flex flex-col justify-between rounded-md border border-border bg-background/50 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-elevated"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center">
-                      <Icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <p className="text-sm font-medium text-foreground">
-                      {route.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {route.description}
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -547,156 +436,256 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Recent activity + Quarantine queue */}
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>Latest recorded changes</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/events">
-                View All
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {eventsState.error && !isOffline ? (
-              <StateBanner
-                tone="error"
-                title="Failed to load activity"
-                description={eventsState.error.message}
-              />
-            ) : !eventsState.data ? (
-              <p className="text-sm text-muted-foreground">
-                {loading ? "Loading…" : "Unavailable."}
-              </p>
-            ) : recentEvents.length === 0 ? (
-              <StateBanner
-                tone="info"
-                title="No activity yet"
-                description="Changes appear here once facts are added or reviewed."
-              />
+      {/* Brief Plain-Language Project Explanation */}
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-2">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Info className="h-4 w-4 text-primary" />
+              What MemoraX Does
+            </CardTitle>
+            <CardDescription>
+              A safe, time-aware notebook for AI memory—so facts are verified,
+              separated by environment, and easy to undo without losing history.
+            </CardDescription>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+            className="shrink-0"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>What Happened</TableHead>
-                    <TableHead>Decision</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Time (UTC)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {recentEvents.map((evt) => (
-                    <TableRow key={evt.event_id}>
-                      <TableCell className="font-mono text-xs tabular-nums">
-                        {evt.seq_no ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <EventTypeBadge eventType={evt.event_type} />
-                          {evt.is_reverted && (
-                            <Badge variant="reverted" className="font-mono">
-                              REVERTED
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {evt.decision ? (
-                          <DecisionBadge decision={evt.decision} />
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-xs">
-                        <div className="truncate text-xs font-medium text-foreground">
-                          {evt.reason}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground font-mono">
-                          by: {evt.actor || "system"}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatUtcTimestamp(evt.created_at)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <RefreshCw className="h-4 w-4" />
             )}
-          </CardContent>
-        </Card>
+            Refresh
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs text-muted-foreground">
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">1. Blocks Rumors</p>
+              <p>
+                Weak or unverified claims go to Quarantine instead of
+                overwriting trusted facts.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                2. Separates Contexts
+              </p>
+              <p>
+                Rules for different places (like Production vs. Staging) stay
+                active side by side.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                3. Tracks Two Clocks
+              </p>
+              <p>
+                Remembers when a fact changed in real life vs. when the system
+                found out.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background/50 p-3 space-y-1">
+              <p className="font-semibold text-foreground">
+                4. Safe Undo &amp; Preview
+              </p>
+              <p>
+                Shows what depends on a fact before editing, and undoes mistakes
+                without erasing history.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Quarantine Queue</CardTitle>
-              <CardDescription>Claims held for review</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/quarantine">
-                Review
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {quarantineState.error && !isOffline ? (
-              <StateBanner
-                tone="error"
-                title="Failed to load queue"
-                description={quarantineState.error.message}
-              />
-            ) : !quarantineStats ? (
-              <p className="text-sm text-muted-foreground">
-                {loading ? "Loading…" : "Unavailable."}
-              </p>
-            ) : quarantineStats.recentItems.length === 0 ? (
-              <StateBanner
-                tone="info"
-                title="Nothing in quarantine"
-                description="Blocked rumors and weak claims appear here."
-              />
-            ) : (
-              <div className="space-y-2.5">
-                {quarantineStats.recentItems.map((item) => (
-                  <div
-                    key={item.memory.memory_id}
-                    className="rounded-md border border-border bg-background/50 p-3 space-y-1"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-foreground">
-                          {item.memory.subject}.{item.memory.predicate}
-                        </p>
-                        <p className="truncate font-mono text-xs text-amber-300">
-                          = {item.memory.object_value}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={item.reviewed ? "superseded" : "quarantined"}
-                        className="shrink-0 font-mono"
-                      >
-                        {item.reviewed ? "REVIEWED" : "PENDING"}
-                      </Badge>
+      {/* Quick navigation */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle>Pages</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {QUICK_ROUTES.map((route) => {
+              const Icon = route.icon;
+              return (
+                <Link
+                  key={route.to}
+                  to={route.to}
+                  className="group flex flex-col justify-between rounded-md border border-border bg-background/50 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-elevated"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center">
+                      <Icon className="h-4 w-4 text-primary" />
                     </div>
-                    {item.memory.rejection_reason && (
-                      <p className="text-[11px] text-muted-foreground line-clamp-2">
-                        {item.memory.rejection_reason}
-                      </p>
-                    )}
+                    <p className="text-sm font-medium text-foreground">
+                      {route.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {route.description}
+                    </p>
                   </div>
+                </Link>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent activity */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Recent Activity</CardTitle>
+            <CardDescription>Latest recorded changes</CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/events">
+              View All
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {eventsState.error && !isOffline ? (
+            <StateBanner
+              tone="error"
+              title="Failed to load activity"
+              description={eventsState.error.message}
+            />
+          ) : !eventsState.data ? (
+            <p className="text-sm text-muted-foreground">
+              {loading ? "Loading…" : "Unavailable."}
+            </p>
+          ) : recentEvents.length === 0 ? (
+            <StateBanner
+              tone="info"
+              title="No activity yet"
+              description="Changes appear here once facts are added or reviewed."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>#</TableHead>
+                  <TableHead>What Happened</TableHead>
+                  <TableHead>Decision</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead>Time (UTC)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentEvents.map((evt) => (
+                  <TableRow key={evt.event_id}>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {evt.seq_no ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <EventTypeBadge eventType={evt.event_type} />
+                        {evt.is_reverted && (
+                          <Badge variant="reverted" className="font-mono">
+                            REVERTED
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {evt.decision ? (
+                        <DecisionBadge decision={evt.decision} />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-xs">
+                      <div className="truncate text-xs font-medium text-foreground">
+                        {evt.reason}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground font-mono">
+                        by: {evt.actor || "system"}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
+                      {formatUtcTimestamp(evt.created_at)}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Quarantine queue */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Quarantine Queue</CardTitle>
+            <CardDescription>Claims held for review</CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/quarantine">
+              Review
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {quarantineState.error && !isOffline ? (
+            <StateBanner
+              tone="error"
+              title="Failed to load queue"
+              description={quarantineState.error.message}
+            />
+          ) : !quarantineStats ? (
+            <p className="text-sm text-muted-foreground">
+              {loading ? "Loading…" : "Unavailable."}
+            </p>
+          ) : quarantineStats.recentItems.length === 0 ? (
+            <StateBanner
+              tone="info"
+              title="Nothing in quarantine"
+              description="Blocked rumors and weak claims appear here."
+            />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {quarantineStats.recentItems.map((item) => (
+                <div
+                  key={item.memory.memory_id}
+                  className="rounded-md border border-border bg-background/50 p-3 space-y-1"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {item.memory.subject}.{item.memory.predicate}
+                      </p>
+                      <p className="truncate font-mono text-xs text-amber-300">
+                        = {item.memory.object_value}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={item.reviewed ? "superseded" : "quarantined"}
+                      className="shrink-0 font-mono"
+                    >
+                      {item.reviewed ? "REVIEWED" : "PENDING"}
+                    </Badge>
+                  </div>
+                  {item.memory.rejection_reason && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      {item.memory.rejection_reason}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -8,11 +8,17 @@ a repository per request.
 from dataclasses import dataclass
 from typing import Optional
 
-from fastapi import Request
+from fastapi import Header, HTTPException, Request
 
 from app.config import get_settings
 from app.models.schemas import SourceConfig
 from app.repositories import InMemoryMemoryRepository, MemoryRepository, PostgresMemoryRepository
+from app.services.auth import (
+    AuthConfigurationError,
+    AuthInvalidTokenError,
+    AuthUser,
+    verify_session_token,
+)
 from app.services.event_ledger import EventLedger
 from app.services.extractor import ClaimExtractor, GeminiClaimExtractor
 from app.services.impact_simulator import DependencyImpactSimulator
@@ -113,4 +119,31 @@ def get_quarantine_service(request: Request) -> QuarantineService:
 
 def get_claim_extractor(request: Request) -> ClaimExtractor:
     return get_container(request).extractor
+
+
+def require_authenticated_user(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+) -> Optional[AuthUser]:
+    """Enforce signed Bearer session tokens when Google auth is enabled."""
+    if not getattr(request.app.state, "google_auth_enabled", False):
+        return None
+
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required. Please sign in with Google.",
+        )
+
+    token = authorization[7:].strip()
+    secret_key = getattr(request.app.state, "auth_secret_key", None)
+    if secret_key is None:
+        secret_key = get_settings().auth_secret_key
+
+    try:
+        return verify_session_token(token=token, secret_key=secret_key)
+    except AuthConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except AuthInvalidTokenError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from None
 

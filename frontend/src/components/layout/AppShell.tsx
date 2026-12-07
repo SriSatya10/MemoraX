@@ -8,6 +8,7 @@ import {
   GitFork,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   RefreshCw,
   ShieldAlert,
@@ -17,6 +18,7 @@ import {
 
 import { checkHealth } from "@/api/endpoints";
 import type { HealthResponse } from "@/api/types";
+import { useAuth } from "@/components/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,7 @@ export interface AppShellOutletContext {
 type ConnectionState = "checking" | "connected" | "offline";
 
 export function AppShell() {
+  const { authEnabled, user, signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("checking");
@@ -228,6 +231,31 @@ export function AppShell() {
                 )}
               />
             </Button>
+            {authEnabled && user && (
+              <div className="flex items-center gap-2 border-l border-border pl-2">
+                {user.picture && (
+                  <img
+                    src={user.picture}
+                    alt={user.name ?? user.email}
+                    className="h-6 w-6 rounded-full border border-border object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <span className="hidden max-w-[160px] truncate text-xs text-muted-foreground sm:inline">
+                  {user.name || user.email}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void signOut()}
+                  aria-label="Sign out"
+                  title={`Signed in as ${user.email}`}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Sign out</span>
+                </Button>
+              </div>
+            )}
           </div>
         </header>
 
