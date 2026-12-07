@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: memorax-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: REPOSITORY_BACKEND
+        value: in_memory
+      - key: DEMO_MODE_ENABLED
+        value: "true"
+      - key: GOOGLE_AUTH_ENABLED
+        value: "false"
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
