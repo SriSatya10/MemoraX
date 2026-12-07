@@ -27,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
   contextMapToRows,
@@ -139,7 +140,24 @@ export function ImpactSimulatorPage() {
 
   const handleSimulate = async () => {
     setSimError(null);
-    const { payload, errors } = validateAndBuildIngestRequest(form, true);
+    const effectiveForm: EditorFormState = simpleView
+      ? {
+          ...form,
+          source_name: form.source_name.trim() || "official_rfc",
+          evidence_type: form.source_name.trim()
+            ? form.evidence_type
+            : "SIGNED_SPEC",
+          origin_ref: form.origin_ref.trim() || "impact-preview",
+          evidence_raw_text:
+            form.evidence_raw_text.trim() ||
+            form.raw_statement.trim() ||
+            `${form.subject} ${form.predicate} = ${form.object_value}`.trim(),
+        }
+      : form;
+    const { payload, errors } = validateAndBuildIngestRequest(
+      effectiveForm,
+      true,
+    );
     setValidationErrors(errors);
     if (!payload) {
       return;
@@ -291,19 +309,50 @@ export function ImpactSimulatorPage() {
           )}
 
           {simpleView && (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                disabled={simulating}
-                onClick={() => void handleSimulate()}
-              >
-                {simulating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FlaskConical className="h-4 w-4" />
-                )}
-                Check Impact
-              </Button>
+            <div className="space-y-4">
+              {selectedPrefillId && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="simple-test-value"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    New Value to Test *
+                  </label>
+                  <Input
+                    id="simple-test-value"
+                    value={form.object_value}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        object_value: e.target.value,
+                        raw_statement: `${p.subject} ${p.predicate} is ${e.target.value}`,
+                      }))
+                    }
+                    placeholder="Enter a different value to test impact (e.g. 3.13)"
+                  />
+                </div>
+              )}
+              {validationErrors.length > 0 && (
+                <StateBanner
+                  tone="warning"
+                  title="Pick a fact first"
+                  description="Choose an existing fact above (or click More options to enter a custom one)."
+                />
+              )}
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => void handleSimulate()}
+                >
+                  {simulating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FlaskConical className="h-4 w-4" />
+                  )}
+                  Check Impact
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
@@ -326,6 +375,7 @@ export function ImpactSimulatorPage() {
           <ImpactDependencyGraph
             result={simResult}
             dependencyDetails={dependencyDetails}
+            knownMemories={existingMemories}
           />
           <TriageResultPanel result={simResult} mode="simulation" />
         </div>
