@@ -7,7 +7,7 @@ Orchestrates:
 4. Read-only pre-commit impact simulation & high-impact confirmation gating
 5. Atomic persistence of memories, evidence, dependency edges, and events
 
-Decisions are strictly limited to: CREATE, UPDATE, COEXIST, REJECT.
+Decisions cover: CREATE, UPDATE, MODIFY, COEXIST, REJECT.
 Lifecycle statuses are strictly: ACTIVE, SUPERSEDED, QUARANTINED, REVERTED.
 """
 
@@ -39,6 +39,12 @@ from app.repositories.base import MemoryRepository
 from app.services.context_engine import classify_context, normalize_envelope
 from app.services.event_ledger import EventLedger
 from app.services.impact_simulator import DependencyImpactSimulator
+from app.services.predicate_registry import (
+    classify_modification,
+    compute_additive_union,
+    get_predicate_cardinality,
+    load_predicate_registry,
+)
 from app.services.temporal_engine import TemporalEngine, intervals_overlap
 from app.services.trust_engine import (
     ExistingEvidenceView,
@@ -84,9 +90,13 @@ class TriageKernel:
         simulator: Optional[DependencyImpactSimulator] = None,
         ledger: Optional[EventLedger] = None,
         taxonomy: Optional[dict] = None,
+        predicate_registry: Optional[dict] = None,
     ) -> None:
         self._repo = repo
         self._taxonomy = taxonomy
+        self._predicate_registry = (
+            predicate_registry if predicate_registry is not None else load_predicate_registry()
+        )
         self._temporal = temporal or TemporalEngine(repo, taxonomy=taxonomy)
         self._simulator = simulator or DependencyImpactSimulator(repo, taxonomy=taxonomy)
         self._ledger = ledger or EventLedger(repo)
@@ -642,7 +652,7 @@ class TriageKernel:
             )
 
         # ------------------------------------------------------------------
-        # PATH 2B: OVERLAPPING compatible context -> UPDATE or REJECT
+        # PATH 2B: OVERLAPPING compatible context -> MODIFY, UPDATE, or REJECT
         # ------------------------------------------------------------------
         target_lineage_id, target_slices, overlap_detail = overlapping_branches[0]
         target_slice = self._select_target_slice(target_slices, v_from, v_to)
@@ -651,9 +661,14 @@ class TriageKernel:
         )
         # Combine lineage evidence + fingerprint evidence for correlation checking
         combined_ev_views = lineage_evidence_views + fp_evidence_views
+        cardinality = get_predicate_cardinality(req.claim.predicate, self._predicate_registry)
+        already_present_many = (
+            cardinality == "MANY"
+            and not compute_additive_union(target_slice.object_value, req.claim.object_value)[0]
+        )
 
-        # 2B-i: Same-value claim -> attach evidence without creating new temporal revision
-        if _values_equivalent(req.claim.object_value, target_slice.object_value):
+        # 2B-i: Same-value (or already-present MANY item) claim -> attach evidence without creating new slice
+        if _values_equivalent(req.claim.object_value, target_slice.object_value) or already_present_many:
             trust = assess_incoming_trust(
                 source=source,
                 evidence=req.evidence,
@@ -763,7 +778,13 @@ class TriageKernel:
                 impact_report=impact,
             )
 
-        # 2B-ii: Conflicting value in overlapping context -> Trust gate + Impact Simulation
+        # 2B-ii: Check non-contradictory MODIFY (REFINEMENT / ADDITIVE) vs conflicting UPDATE
+        mod_match = classify_modification(
+            existing_value=target_slice.object_value,
+            incoming_value=req.claim.object_value,
+            cardinality=cardinality,
+        )
+
         direct_deps = self._simulator.get_dependents(target_lineage_id)
         is_high_impact = (
             target_slice.criticality == "HIGH"
@@ -771,13 +792,16 @@ class TriageKernel:
             or len(direct_deps) > 0
         )
 
+        # Compatible REFINEMENT / ADDITIVE claims do not contradict the baseline value,
+        # so they are gated on baseline source trust (>= min_accept_confidence) rather than
+        # having to outscore a prior active claim by an adversarial conflict margin.
         trust = assess_incoming_trust(
             source=source,
             evidence=req.evidence,
             claim_fingerprint=claim_fp,
             existing_records=combined_ev_views,
-            conflicting_active_confidence=target_slice.confidence,
-            is_high_impact=is_high_impact,
+            conflicting_active_confidence=(None if mod_match is not None else target_slice.confidence),
+            is_high_impact=(False if mod_match is not None else is_high_impact),
         )
 
         if not trust.passes_gate:
@@ -816,10 +840,27 @@ class TriageKernel:
                 impact_report=impact,
             )
 
-        # Mandatory pre-commit read-only impact simulation BEFORE any UPDATE write
+        if mod_match is not None:
+            modify_subtype, effective_new_value, modify_reason = mod_match
+            decision = IngestionDecision.MODIFY
+            event_type = EventType.MEMORY_MODIFIED
+            refined_from_memory_id = target_slice.memory_id
+            dry_run_action = f"DRY_RUN_MODIFY_{modify_subtype}_PREVIEW"
+            resolved_detail = f"{overlap_detail} | {modify_reason}"
+        else:
+            modify_subtype = None
+            modify_reason = None
+            refined_from_memory_id = None
+            effective_new_value = req.claim.object_value
+            decision = IngestionDecision.UPDATE
+            event_type = EventType.MEMORY_UPDATED
+            dry_run_action = "DRY_RUN_UPDATE_PREVIEW"
+            resolved_detail = overlap_detail
+
+        # Mandatory pre-commit read-only impact simulation BEFORE any UPDATE/MODIFY write
         impact_report = self._simulator.simulate_change(
             target_lineage_id=target_lineage_id,
-            proposed_object_value=req.claim.object_value,
+            proposed_object_value=effective_new_value,
             proposed_valid_from=v_from,
             proposed_valid_to=v_to,
             proposed_context=incoming_env.attrs,
@@ -828,62 +869,74 @@ class TriageKernel:
 
         if req.dry_run:
             return IngestResponse(
-                decision=IngestionDecision.UPDATE,
+                decision=decision,
                 resulting_status=MemoryStatus.ACTIVE,
                 committed=False,
                 lineage_id=target_lineage_id,
                 extracted_claim=req.claim,
                 explanation=TriageExplanation(
                     context_relation=ContextRelation.OVERLAPPING,
-                    context_detail=overlap_detail,
+                    context_detail=resolved_detail,
                     new_confidence=trust.effective_confidence,
                     existing_confidence=target_slice.confidence,
                     correlated_duplicate_detected=trust.correlated_duplicate_detected,
                     rejection_reason=None,
-                    bitemporal_action="DRY_RUN_UPDATE_PREVIEW",
+                    bitemporal_action=dry_run_action,
+                    modify_subtype=modify_subtype,
+                    modify_reason=modify_reason,
+                    refined_from_memory_id=refined_from_memory_id,
                 ),
                 impact_report=impact_report,
             )
 
         if impact_report.requires_confirmation and not req.confirm_high_impact:
             return IngestResponse(
-                decision=IngestionDecision.UPDATE,
+                decision=decision,
                 resulting_status=MemoryStatus.ACTIVE,
                 committed=False,
                 lineage_id=target_lineage_id,
                 extracted_claim=req.claim,
                 explanation=TriageExplanation(
                     context_relation=ContextRelation.OVERLAPPING,
-                    context_detail=overlap_detail,
+                    context_detail=resolved_detail,
                     new_confidence=trust.effective_confidence,
                     existing_confidence=target_slice.confidence,
                     correlated_duplicate_detected=trust.correlated_duplicate_detected,
                     rejection_reason=None,
                     bitemporal_action="AWAITING_HIGH_IMPACT_CONFIRMATION",
+                    modify_subtype=modify_subtype,
+                    modify_reason=modify_reason,
+                    refined_from_memory_id=refined_from_memory_id,
                 ),
                 impact_report=impact_report,
             )
 
-        # Approved atomic UPDATE commit
+        # Approved atomic UPDATE / MODIFY commit
         event_id = uuid4()
         before_snapshot = [s.model_dump(mode="json") for s in target_slices]
         is_retroactive = (v_from < target_slice.valid_from) or (v_from < tx_now)
-        action_label = "RETROACTIVE_BITEMPORAL_UPDATE" if is_retroactive else "FORWARD_BITEMPORAL_UPDATE"
+        if modify_subtype is not None:
+            action_label = f"MODIFY_{modify_subtype}"
+        else:
+            action_label = "RETROACTIVE_BITEMPORAL_UPDATE" if is_retroactive else "FORWARD_BITEMPORAL_UPDATE"
 
         explanation = TriageExplanation(
             context_relation=ContextRelation.OVERLAPPING,
-            context_detail=overlap_detail,
+            context_detail=resolved_detail,
             new_confidence=trust.effective_confidence,
             existing_confidence=target_slice.confidence,
             correlated_duplicate_detected=trust.correlated_duplicate_detected,
             rejection_reason=None,
             bitemporal_action=action_label,
+            modify_subtype=modify_subtype,
+            modify_reason=modify_reason,
+            refined_from_memory_id=refined_from_memory_id,
         )
 
         with self._repo.transaction():
             created_slices = self._temporal.apply_bitemporal_correction(
                 lineage_id=target_lineage_id,
-                new_object_value=req.claim.object_value,
+                new_object_value=effective_new_value,
                 new_raw_statement=req.claim.raw_statement,
                 new_confidence=trust.effective_confidence,
                 valid_from=v_from,
@@ -893,7 +946,7 @@ class TriageKernel:
                 created_event_id=event_id,
             )
             primary_new = next(
-                (s for s in created_slices if s.object_value == req.claim.object_value and s.valid_from == v_from),
+                (s for s in created_slices if s.object_value == effective_new_value and s.valid_from == v_from),
                 created_slices[-1],
             )
             self._repo.add_evidence(
@@ -930,11 +983,11 @@ class TriageKernel:
             self._ledger.append_event(
                 MemoryEventRecord(
                     event_id=event_id,
-                    decision=IngestionDecision.UPDATE,
-                    event_type=EventType.MEMORY_UPDATED,
+                    decision=decision,
+                    event_type=event_type,
                     primary_lineage_id=target_lineage_id,
                     actor=actor,
-                    reason=trust.explanation,
+                    reason=modify_reason or trust.explanation,
                     explanation=explanation.model_dump(mode="json"),
                     impact_snapshot=impact_snapshot,
                     before_state={"slices": before_snapshot},
@@ -944,7 +997,7 @@ class TriageKernel:
             )
 
         return IngestResponse(
-            decision=IngestionDecision.UPDATE,
+            decision=decision,
             resulting_status=primary_new.status,
             committed=True,
             event_id=event_id,

@@ -24,6 +24,10 @@ const badgeVariants = cva(
           "border-rose-500/30 bg-rose-500/15 text-rose-400",
         recheck:
           "border-orange-500/30 bg-orange-500/15 text-orange-400",
+        modified:
+          "border-purple-500/30 bg-purple-500/15 text-purple-300",
+        coexist:
+          "border-sky-500/30 bg-sky-500/15 text-sky-300",
       },
     },
     defaultVariants: {

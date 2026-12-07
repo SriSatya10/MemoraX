@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     context_taxonomy_path: Path = BASE_DIR / "config" / "context_taxonomy.json"
+    predicate_registry_path: Path = BASE_DIR / "config" / "predicate_registry.json"
     gemini_api_key: Optional[str] = None
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 20.0

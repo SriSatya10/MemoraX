@@ -33,7 +33,7 @@ from app.models.schemas import (
 
 
 def test_exact_architectural_enums() -> None:
-    assert [d.value for d in IngestionDecision] == ["CREATE", "UPDATE", "COEXIST", "REJECT"]
+    assert [d.value for d in IngestionDecision] == ["CREATE", "UPDATE", "MODIFY", "COEXIST", "REJECT"]
     assert [s.value for s in MemoryStatus] == ["ACTIVE", "SUPERSEDED", "QUARANTINED", "REVERTED"]
     assert [i.value for i in IntegrityState] == ["VALID", "NEEDS_RECHECK", "INVALIDATED"]
     assert [c.value for c in ContextRelation] == ["DISJOINT", "OVERLAPPING", "UNKNOWN"]

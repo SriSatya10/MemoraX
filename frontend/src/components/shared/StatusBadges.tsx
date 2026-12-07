@@ -22,9 +22,10 @@ const INTEGRITY_VARIANT: Record<IntegrityState, BadgeProps["variant"]> = {
 
 const DECISION_VARIANT: Record<IngestionDecision, BadgeProps["variant"]> = {
   CREATE: "active",
-  UPDATE: "default",
-  COEXIST: "secondary",
-  REJECT: "quarantined",
+  UPDATE: "active",
+  MODIFY: "modified",
+  COEXIST: "coexist",
+  REJECT: "reverted",
 };
 
 const RISK_VARIANT: Record<RiskLevel, BadgeProps["variant"]> = {
@@ -36,8 +37,9 @@ const RISK_VARIANT: Record<RiskLevel, BadgeProps["variant"]> = {
 
 const EVENT_VARIANT: Record<EventType, BadgeProps["variant"]> = {
   MEMORY_CREATED: "active",
-  MEMORY_UPDATED: "default",
-  BRANCH_COEXISTED: "secondary",
+  MEMORY_UPDATED: "active",
+  MEMORY_MODIFIED: "modified",
+  BRANCH_COEXISTED: "coexist",
   CLAIM_QUARANTINED: "quarantined",
   EVENT_REVERTED: "reverted",
   QUARANTINE_PROMOTED: "active",

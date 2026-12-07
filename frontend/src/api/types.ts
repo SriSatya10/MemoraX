@@ -1,4 +1,9 @@
-export type IngestionDecision = "CREATE" | "UPDATE" | "COEXIST" | "REJECT";
+export type IngestionDecision =
+  | "CREATE"
+  | "UPDATE"
+  | "MODIFY"
+  | "COEXIST"
+  | "REJECT";
 
 export type MemoryStatus =
   | "ACTIVE"
@@ -28,6 +33,7 @@ export type ImpactClassification =
 export type EventType =
   | "MEMORY_CREATED"
   | "MEMORY_UPDATED"
+  | "MEMORY_MODIFIED"
   | "BRANCH_COEXISTED"
   | "CLAIM_QUARANTINED"
   | "EVENT_REVERTED"
@@ -123,6 +129,9 @@ export interface TriageExplanation {
   correlated_duplicate_detected: boolean;
   rejection_reason?: string | null;
   bitemporal_action: string;
+  modify_subtype?: "REFINEMENT" | "ADDITIVE" | null;
+  modify_reason?: string | null;
+  refined_from_memory_id?: string | null;
 }
 
 export interface IngestResponse {

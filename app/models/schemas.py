@@ -1,7 +1,7 @@
 """Pydantic v2 domain models for MemoraX.
 
 Strictly separates:
-- IngestionDecision (4): CREATE, UPDATE, COEXIST, REJECT
+- IngestionDecision (5): CREATE, UPDATE, MODIFY, COEXIST, REJECT
 - MemoryStatus (4): ACTIVE, SUPERSEDED, QUARANTINED, REVERTED
 - IntegrityState (3): VALID, NEEDS_RECHECK, INVALIDATED
 - ContextRelation (3): DISJOINT, OVERLAPPING, UNKNOWN
@@ -27,10 +27,11 @@ def ensure_utc(dt: datetime) -> datetime:
 
 
 class IngestionDecision(str, Enum):
-    """Exact four ingestion decisions permitted by the MemoraX architecture."""
+    """Exact five ingestion decisions permitted by the MemoraX architecture."""
 
     CREATE = "CREATE"
     UPDATE = "UPDATE"
+    MODIFY = "MODIFY"
     COEXIST = "COEXIST"
     REJECT = "REJECT"
 
@@ -227,6 +228,9 @@ class TriageExplanation(BaseModel):
     correlated_duplicate_detected: bool = False
     rejection_reason: Optional[str] = None
     bitemporal_action: str
+    modify_subtype: Optional[Literal["REFINEMENT", "ADDITIVE"]] = None
+    modify_reason: Optional[str] = None
+    refined_from_memory_id: Optional[UUID] = None
 
 
 class EvidenceRecord(BaseModel):
@@ -295,6 +299,7 @@ class EventType(str, Enum):
 
     MEMORY_CREATED = "MEMORY_CREATED"
     MEMORY_UPDATED = "MEMORY_UPDATED"
+    MEMORY_MODIFIED = "MEMORY_MODIFIED"
     BRANCH_COEXISTED = "BRANCH_COEXISTED"
     CLAIM_QUARANTINED = "CLAIM_QUARANTINED"
     EVENT_REVERTED = "EVENT_REVERTED"

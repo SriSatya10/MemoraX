@@ -1,0 +1,78 @@
+{
+  "runtime": {
+    "cardinality": "ONE",
+    "aliases": [
+      "python_version",
+      "python_runtime",
+      "runtime_version",
+      "language_version",
+      "engine_version"
+    ]
+  },
+  "supported_runtimes": {
+    "cardinality": "MANY",
+    "aliases": [
+      "cron_runtimes",
+      "legacy_runtimes",
+      "installed_runtimes",
+      "additional_runtimes",
+      "active_runtimes"
+    ]
+  },
+  "auth_mode": {
+    "cardinality": "ONE",
+    "aliases": [
+      "authentication_mode",
+      "auth_protocol",
+      "signing_alg",
+      "token_format"
+    ]
+  },
+  "token_ttl": {
+    "cardinality": "ONE",
+    "aliases": [
+      "session_ttl",
+      "jwt_ttl",
+      "token_lifetime",
+      "ttl"
+    ]
+  },
+  "deployment_region": {
+    "cardinality": "ONE",
+    "aliases": [
+      "region",
+      "primary_region",
+      "cloud_region",
+      "datacenter"
+    ]
+  },
+  "allowed_regions": {
+    "cardinality": "MANY",
+    "aliases": [
+      "regions",
+      "deployed_regions"
+    ]
+  },
+  "supported_protocols": {
+    "cardinality": "MANY",
+    "aliases": [
+      "protocols",
+      "enabled_protocols"
+    ]
+  },
+  "dependencies": {
+    "cardinality": "MANY",
+    "aliases": [
+      "service_dependencies",
+      "upstream_dependencies"
+    ]
+  },
+  "tags": {
+    "cardinality": "MANY",
+    "aliases": [
+      "labels",
+      "capabilities",
+      "feature_flags"
+    ]
+  }
+}
