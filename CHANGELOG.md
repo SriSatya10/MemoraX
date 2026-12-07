@@ -47,3 +47,16 @@ Summary of the Phase A (Backend), Phase B (Frontend Simplification), and Phase C
 
 - Live `docker compose -f docker-compose.demo.yml up` container startup was not executed inside the sandbox environment (verified `Dockerfile` syntax/configuration statically and verified Vite + FastAPI + Nginx configuration structure).
 - Live PostgreSQL (`@pytest.mark.postgres`) and live Gemini API (`@pytest.mark.gemini`) tests were deselected per offline test suite configuration (`-m "not postgres and not gemini"`).
+
+## Final Review Fixes
+
+- **Review Task 1 — Relative Python Demo Timestamps (`server_python_demo.py`):**
+  - Replaced hardcoded December 2026 calendar timestamps with `_compute_anchor()` (`datetime.now(timezone.utc)` truncated to the hour) and relative `timedelta` offsets so all slices and the three retrieval snapshots always precede "now" and `POST /retrieve` with default arguments returns the final active state (`3.12.4`, `supported_runtimes = "3.12.4, 3.10"`, historical `3.10`/`3.12`, and `billing_service` `stale_dependency` warning).
+  - Updated labels and `tests/test_server_python_demo.py` to assert relative ordering and default retrieval output instead of hardcoded calendar dates; left `novapay_demo.py` unchanged to preserve `tests/test_novapay_e2e.py`.
+- **Review Task 2 — Neutral `QUERY` Kind for Demo Step 10:**
+  - Added `step_kind` (`"INGEST"` | `"QUERY"`) and nullable `decision` / `resulting_status` on `PythonDemoStepResult` so Step 10 (`Retrieve Server A prod runtime across 3 timeline snapshots`) returns `step_kind="QUERY"`, `decision=None`, `resulting_status=None` instead of misleading `CREATE`/`ACTIVE`.
+  - Updated `frontend/src/api/types.ts`, `frontend/src/lib/explain.ts`, and `frontend/src/pages/DemoPage.tsx` to display a `"Query"` badge, hide the `"What MemoraX decided"` row, and surface snapshots directly.
+- **Review Task 3 — Honest Adversarial Evaluation Suite (`eval/adversarial_cases.json`):**
+  - Added 11 adversarial edge cases (`A01`–`A11`) reported separately alongside the 32 core cases in `eval/run_eval.py` and `EVAL_RESULTS.md`; updated `tests/test_eval_cases.py` (`core >= 90%`, `adversarial >= 80%`) and documented scope/limitations in `README.md`.
+  - **Failure Analysis (`A08` engine bug fixed):** Initial slices in `TriageKernel` Path 1 & Path 2A (`app/services/triage_kernel.py`) returned `MemoryStatus.ACTIVE` even when `valid_to <= observed_at`. Fixed initial-slice status to `MemoryStatus.SUPERSEDED` for already-expired facts (matching `apply_bitemporal_correction`), bringing adversarial score from `9/11` (`81.8%`) to `10/11` (`90.9%`).
+  - **Failure Analysis (`A04` left honest):** `chat_slack` (`0.2275 < 0.50`) agreeing with an active `official_rfc` fact returns `REJECT`/`QUARANTINED` (`INSUFFICIENT_SOURCE_CONFIDENCE`) rather than `UPDATE`/`ACTIVE` because `TriageKernel` applies the minimum trust floor (`0.50`) uniformly before corroboration; kept `A04` as a documented honest failure (`42/43 = 97.7%` combined).

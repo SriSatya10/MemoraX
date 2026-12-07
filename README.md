@@ -40,16 +40,22 @@ flowchart LR
 
 ## Evaluation Results
 
-Evaluated offline across **32 labeled multi-step conflict cases** in [conflict_cases.json](eval/conflict_cases.json) via [`eval/run_eval.py`](eval/run_eval.py) (see [EVAL_RESULTS.md](EVAL_RESULTS.md)):
+Evaluated offline across **43 labeled conflict cases** via [`eval/run_eval.py`](eval/run_eval.py) — split into the original 32 core cases ([conflict_cases.json](eval/conflict_cases.json)) and 11 out-of-sample adversarial cases ([adversarial_cases.json](eval/adversarial_cases.json)) (see [EVAL_RESULTS.md](EVAL_RESULTS.md)):
 
-| Decision | Cases | Precision | Recall |
+| Suite | Cases | Passed | Accuracy |
 | --- | ---: | ---: | ---: |
-| `CREATE` | 3 | 100.0% | 100.0% |
-| `UPDATE` (Replace / Retroactive) | 7 | 100.0% | 100.0% |
-| `MODIFY` (`REFINEMENT` & `ADDITIVE`) | 7 | 100.0% | 100.0% |
-| `COEXIST` (Disjoint Context / Scoped Override) | 5 | 100.0% | 100.0% |
-| `REJECT` (Low Trust / Correlated / Ambiguous) | 10 | 100.0% | 100.0% |
-| **Overall Accuracy** | **32 / 32** | **100.0%** | — |
+| **Core cases** (`eval/conflict_cases.json`) | 32 | 32 | **100.0%** |
+| **Adversarial cases** (`eval/adversarial_cases.json`) | 11 | 10 | **90.9%** |
+| **Combined total** | **43** | **42** | **97.7%** |
+
+Core breakdown (`32 / 32`): `CREATE` (3), `UPDATE` (7), `MODIFY` (7), `COEXIST` (5), `REJECT` (10) — 100.0% precision and recall per class.
+Adversarial breakdown (`10 / 11`): probes alias boundaries, `3.1 -> 3.12` refinement false positives, duplicate `MANY` entries, high-trust margin rejections, high-impact gating, ambiguous scoped+global conflicts, already-expired `valid_to`, multi-slice retroactive overlap, whitespace/case no-ops, and low-trust agreement (`A04` honestly fails because `TriageKernel` enforces the minimum source confidence floor of `0.50` even when a low-trust source agrees with an existing active claim).
+
+### Evaluation Scope and Limitations
+
+- **Deterministic rule engine, not a learned model:** Both suites test the deterministic rule logic in [`TriageKernel`](app/services/triage_kernel.py), `TemporalEngine`, `ContextEngine`, and `TrustEngine` over structured `ClaimInput` payloads. They do not measure statistical ML generalization.
+- **Reducing in-sample bias:** The original 32 `conflict_cases.json` scenarios were authored alongside the triage rules and therefore score 100%. The separate 11-case `adversarial_cases.json` suite was written independently from intended semantics to expose edge-case trade-offs and bugs without tuning expectations after the fact.
+- **Extraction evaluated separately:** Free-text extraction via [`GeminiClaimExtractor`](app/services/extractor.py) is strictly read-only and is evaluated independently from this deterministic triage benchmark.
 
 ---
 

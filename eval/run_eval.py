@@ -1,8 +1,8 @@
 """Evaluation harness for MemoraX deterministic conflict resolution.
 
-Runs every labeled benchmark case against a fresh in-memory repository,
-computes overall accuracy, per-decision precision & recall, and a confusion matrix,
-and writes EVAL_RESULTS.md at the repository root.
+Evaluates both core cases (eval/conflict_cases.json) and adversarial out-of-sample
+cases (eval/adversarial_cases.json) separately and combined, reporting precision,
+recall, confusion matrices, and writing EVAL_RESULTS.md.
 """
 
 from __future__ import annotations
@@ -32,15 +32,11 @@ DECISION_ORDER = [
 ]
 
 DEFAULT_CASES_PATH = ROOT_DIR / "eval" / "conflict_cases.json"
+DEFAULT_ADVERSARIAL_PATH = ROOT_DIR / "eval" / "adversarial_cases.json"
 DEFAULT_RESULTS_MD_PATH = ROOT_DIR / "EVAL_RESULTS.md"
 
 
-def evaluate_conflict_cases(
-    cases_path: Path = DEFAULT_CASES_PATH,
-    write_markdown_path: Path | None = DEFAULT_RESULTS_MD_PATH,
-) -> dict[str, Any]:
-    """Run all conflict benchmark cases and return structured accuracy, metrics, and confusion matrix."""
-    cases = json.loads(cases_path.read_text(encoding="utf-8"))
+def _evaluate_case_list(cases: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(cases)
     correct = 0
     failures: list[dict[str, Any]] = []
@@ -78,6 +74,8 @@ def evaluate_conflict_cases(
             ok = resp.explanation.modify_subtype == case["expected_modify_subtype"]
         if ok and "expected_correlated" in case:
             ok = resp.explanation.correlated_duplicate_detected == case["expected_correlated"]
+        if ok and "expected_bitemporal_action" in case:
+            ok = resp.explanation.bitemporal_action == case["expected_bitemporal_action"]
 
         if ok:
             correct += 1
@@ -87,8 +85,10 @@ def evaluate_conflict_cases(
                 {
                     "id": case["id"],
                     "category": case["category"],
+                    "description": case.get("description", ""),
                     "expected": f"{exp_dec}/{exp_status}",
                     "predicted": f"{pred_dec}/{pred_status}",
+                    "bitemporal_action": resp.explanation.bitemporal_action,
                     "modify_subtype": resp.explanation.modify_subtype,
                     "correlated": resp.explanation.correlated_duplicate_detected,
                     "reason": resp.explanation.rejection_reason or resp.explanation.bitemporal_action,
@@ -113,7 +113,7 @@ def evaluate_conflict_cases(
             "recall": round(recall, 4),
         }
 
-    report = {
+    return {
         "total": total,
         "correct": correct,
         "accuracy": round(accuracy, 4),
@@ -123,28 +123,56 @@ def evaluate_conflict_cases(
         "failures": failures,
     }
 
+
+def evaluate_conflict_cases(
+    cases_path: Path = DEFAULT_CASES_PATH,
+    adversarial_path: Path = DEFAULT_ADVERSARIAL_PATH,
+    write_markdown_path: Path | None = DEFAULT_RESULTS_MD_PATH,
+) -> dict[str, Any]:
+    """Run core and adversarial conflict suites separately and report combined metrics."""
+    core_cases = json.loads(cases_path.read_text(encoding="utf-8"))
+    adv_cases = (
+        json.loads(adversarial_path.read_text(encoding="utf-8"))
+        if adversarial_path.exists()
+        else []
+    )
+
+    core_report = _evaluate_case_list(core_cases)
+    adv_report = _evaluate_case_list(adv_cases)
+    combined_report = _evaluate_case_list(core_cases + adv_cases)
+
+    report = {
+        # Top-level summary preserves backward compatibility while breaking down core vs adversarial
+        "total": combined_report["total"],
+        "correct": combined_report["correct"],
+        "accuracy": combined_report["accuracy"],
+        "per_decision": combined_report["per_decision"],
+        "confusion": combined_report["confusion"],
+        "category_stats": combined_report["category_stats"],
+        "failures": combined_report["failures"],
+        "core": core_report,
+        "adversarial": adv_report,
+        "combined": combined_report,
+    }
+
     if write_markdown_path is not None:
         write_markdown_path.write_text(render_eval_markdown(report), encoding="utf-8")
 
     return report
 
 
-def render_eval_markdown(report: dict[str, Any]) -> str:
-    """Format evaluation metrics and confusion matrix into EVAL_RESULTS.md."""
+def _render_suite_section(title: str, dataset_label: str, suite: dict[str, Any]) -> list[str]:
     lines = [
-        "# MemoraX Deterministic Conflict Evaluation Results",
+        f"## {title}",
         "",
-        f"- **Dataset:** `eval/conflict_cases.json` ({report['total']} labeled multi-step conflict cases)",
-        f"- **Overall Accuracy:** **{report['accuracy'] * 100:.1f}%** ({report['correct']} / {report['total']})",
-        "- **Runtime:** Offline deterministic `InMemoryMemoryRepository` + `TriageKernel` (zero external LLM calls)",
-        "",
-        "## Per-Decision Precision & Recall",
+        f"- **Dataset:** `{dataset_label}` ({suite['total']} cases)",
+        f"- **Accuracy:** **{suite['accuracy'] * 100:.1f}%** ({suite['correct']} / {suite['total']})",
         "",
         "| Decision | Support | Precision | Recall |",
         "| --- | ---: | ---: | ---: |",
     ]
     for dec in DECISION_ORDER:
-        m = report["per_decision"][dec]
+        m = suite["per_decision"][dec]
         lines.append(
             f"| `{dec}` | {m['support']} | {m['precision'] * 100:.1f}% | {m['recall'] * 100:.1f}% |"
         )
@@ -152,55 +180,81 @@ def render_eval_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## Category Breakdown",
-            "",
             "| Category | Passed | Total | Accuracy |",
             "| --- | ---: | ---: | ---: |",
         ]
     )
-    for cat, stats in sorted(report["category_stats"].items()):
+    for cat, stats in sorted(suite["category_stats"].items()):
         acc = (stats["passed"] / stats["total"] * 100) if stats["total"] else 0.0
         lines.append(f"| `{cat}` | {stats['passed']} | {stats['total']} | {acc:.1f}% |")
 
     lines.extend(
         [
             "",
-            "## Confusion Matrix (Rows = Expected, Columns = Predicted)",
-            "",
             "| Expected \\ Predicted | " + " | ".join(DECISION_ORDER) + " |",
             "| --- | " + " | ".join("---:" for _ in DECISION_ORDER) + " |",
         ]
     )
     for exp in DECISION_ORDER:
-        row_counts = " | ".join(str(report["confusion"][exp][pred]) for pred in DECISION_ORDER)
+        row_counts = " | ".join(str(suite["confusion"][exp][pred]) for pred in DECISION_ORDER)
         lines.append(f"| `{exp}` | {row_counts} |")
 
-    if report["failures"]:
-        lines.extend(["", "## Failures", ""])
-        for f in report["failures"]:
+    lines.append("")
+    if suite["failures"]:
+        lines.append("### Failures")
+        lines.append("")
+        for f in suite["failures"]:
             lines.append(
-                f"- `{f['id']}` ({f['category']}): expected `{f['expected']}`, got `{f['predicted']}` ({f['reason']})"
+                f"- `{f['id']}` ({f['category']}): expected `{f['expected']}`, got `{f['predicted']}` (`{f['reason']}`) — {f['description']}"
             )
     else:
-        lines.extend(["", "## Failures", "", "None — all cases matched expected decision, status, and metadata."])
-
+        lines.append("### Failures")
+        lines.append("")
+        lines.append("None.")
     lines.append("")
+    return lines
+
+
+def render_eval_markdown(report: dict[str, Any]) -> str:
+    """Format Core, Adversarial, and Combined evaluation metrics into EVAL_RESULTS.md."""
+    core = report["core"]
+    adv = report["adversarial"]
+    combined = report["combined"]
+
+    lines = [
+        "# MemoraX Deterministic Conflict Evaluation Results",
+        "",
+        "- **Runtime:** Offline deterministic `InMemoryMemoryRepository` + `TriageKernel` (zero external LLM calls)",
+        "- **Scope:** Tests the deterministic conflict-resolution engine against hand-labeled cases; Gemini extraction is evaluated separately.",
+        "",
+        "## Summary",
+        "",
+        "| Suite | Cases | Passed | Accuracy |",
+        "| --- | ---: | ---: | ---: |",
+        f"| **Core cases** (`eval/conflict_cases.json`) | {core['total']} | {core['correct']} | **{core['accuracy'] * 100:.1f}%** |",
+        f"| **Adversarial cases** (`eval/adversarial_cases.json`) | {adv['total']} | {adv['correct']} | **{adv['accuracy'] * 100:.1f}%** |",
+        f"| **Combined total** | {combined['total']} | {combined['correct']} | **{combined['accuracy'] * 100:.1f}%** |",
+        "",
+    ]
+    lines.extend(_render_suite_section("Core Cases", "eval/conflict_cases.json", core))
+    lines.extend(_render_suite_section("Adversarial Cases", "eval/adversarial_cases.json", adv))
+    lines.extend(_render_suite_section("Combined Confusion Matrix & Totals", "eval/conflict_cases.json + eval/adversarial_cases.json", combined))
     return "\n".join(lines)
 
 
 def main() -> None:
     report = evaluate_conflict_cases()
-    print(
-        f"Evaluated {report['total']} cases: "
-        f"{report['correct']}/{report['total']} passed "
-        f"(accuracy={report['accuracy'] * 100:.1f}%)"
-    )
-    for dec in DECISION_ORDER:
-        m = report["per_decision"][dec]
+    for name in ("core", "adversarial", "combined"):
+        suite = report[name]
         print(
-            f"  {dec:8s}: support={m['support']:2d}  "
-            f"precision={m['precision'] * 100:5.1f}%  recall={m['recall'] * 100:5.1f}%"
+            f"[{name.upper():11s}] {suite['correct']:2d}/{suite['total']:2d} passed "
+            f"(accuracy={suite['accuracy'] * 100:.1f}%)"
         )
+        if suite["failures"]:
+            for fail in suite["failures"]:
+                print(
+                    f"   FAIL {fail['id']}: expected={fail['expected']} got={fail['predicted']} ({fail['reason']})"
+                )
 
 
 if __name__ == "__main__":

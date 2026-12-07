@@ -437,10 +437,15 @@ class TriageKernel:
                 raw_predicate=raw_predicate,
                 canonical_predicate=canon_predicate,
             )
+            initial_status = (
+                MemoryStatus.SUPERSEDED
+                if (v_to is not None and v_to <= tx_now)
+                else MemoryStatus.ACTIVE
+            )
             if req.dry_run:
                 return IngestResponse(
                     decision=IngestionDecision.CREATE,
-                    resulting_status=MemoryStatus.ACTIVE,
+                    resulting_status=initial_status,
                     committed=False,
                     extracted_claim=req.claim,
                     explanation=explanation,
@@ -459,7 +464,7 @@ class TriageKernel:
                     tx_from=tx_now,
                     lineage_id=lineage_id,
                     branch_group_id=branch_group_id,
-                    status=MemoryStatus.ACTIVE,
+                    status=initial_status,
                     created_event_id=event_id,
                 )
                 self._repo.add_evidence(
@@ -491,7 +496,7 @@ class TriageKernel:
 
             return IngestResponse(
                 decision=IngestionDecision.CREATE,
-                resulting_status=MemoryStatus.ACTIVE,
+                resulting_status=initial_status,
                 committed=True,
                 event_id=event_id,
                 memory_id=created_mem.memory_id,
@@ -654,10 +659,15 @@ class TriageKernel:
                 raw_predicate=raw_predicate,
                 canonical_predicate=canon_predicate,
             )
+            initial_status = (
+                MemoryStatus.SUPERSEDED
+                if (v_to is not None and v_to <= tx_now)
+                else MemoryStatus.ACTIVE
+            )
             if req.dry_run:
                 return IngestResponse(
                     decision=IngestionDecision.COEXIST,
-                    resulting_status=MemoryStatus.ACTIVE,
+                    resulting_status=initial_status,
                     committed=False,
                     extracted_claim=req.claim,
                     explanation=explanation,
@@ -676,7 +686,7 @@ class TriageKernel:
                     tx_from=tx_now,
                     lineage_id=new_lineage_id,
                     branch_group_id=shared_branch_group_id,
-                    status=MemoryStatus.ACTIVE,
+                    status=initial_status,
                     created_event_id=event_id,
                 )
                 self._repo.add_evidence(
@@ -708,7 +718,7 @@ class TriageKernel:
 
             return IngestResponse(
                 decision=IngestionDecision.COEXIST,
-                resulting_status=MemoryStatus.ACTIVE,
+                resulting_status=initial_status,
                 committed=True,
                 event_id=event_id,
                 memory_id=created_mem.memory_id,

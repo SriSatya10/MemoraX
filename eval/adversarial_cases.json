@@ -1,0 +1,221 @@
+[
+  {
+    "id": "A01",
+    "category": "alias_collision_boundary",
+    "description": "Two similar subjects (Server A vs Server B) must NOT merge or conflict",
+    "setup_claims": [
+      {
+        "claim": {"subject": "Server A", "predicate": "runtime", "object_value": "3.12", "raw_statement": "Server A runs Python 3.12.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a01-1", "evidence_type": "DIRECT_LOG", "raw_text": "Server A 3.12"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "Server B", "predicate": "runtime", "object_value": "3.11", "raw_statement": "Server B runs Python 3.11.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a01-2", "evidence_type": "DIRECT_LOG", "raw_text": "Server B 3.11"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "CREATE",
+    "expected_status": "ACTIVE"
+  },
+  {
+    "id": "A02",
+    "category": "refinement_false_positive",
+    "description": "Minor version change 3.1 -> 3.12 looks prefix-similar but is a full UPDATE, not a refinement",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.1", "raw_statement": "Server A runs 3.1.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a02-1", "evidence_type": "DIRECT_LOG", "raw_text": "3.1"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.12", "raw_statement": "Server A moved to 3.12.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "security_audit", "origin_ref": "aud-a02-2", "evidence_type": "SIGNED_SPEC", "raw_text": "3.12"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "ACTIVE"
+  },
+  {
+    "id": "A03",
+    "category": "many_duplicate_no_op",
+    "description": "MANY predicate receiving an already-present value must not create a duplicate MODIFY",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "supported_runtimes", "object_value": "3.12.4, 3.10", "raw_statement": "Supports 3.12.4 and 3.10.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a03-1", "evidence_type": "DIRECT_LOG", "raw_text": "3.12.4, 3.10"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "server_a", "predicate": "cron_runtimes", "object_value": "3.10", "raw_statement": "Confirmed 3.10 still configured.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "senior_engineer", "origin_ref": "eng-a03-2", "evidence_type": "DIRECT_ASSERTION", "raw_text": "3.10 present"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "ACTIVE"
+  },
+  {
+    "id": "A04",
+    "category": "low_trust_agreement",
+    "description": "Low-trust Slack message agreeing with a high-trust active fact is NOT a conflict and should not quarantine",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.12", "raw_statement": "RFC: Server A uses Python 3.12.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a04", "evidence_type": "SIGNED_SPEC", "raw_text": "3.12"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "Server A", "predicate": "runtime", "object_value": "3.12", "raw_statement": "Slack user confirms Server A is on 3.12.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "chat_slack", "origin_ref": "slack-a04", "evidence_type": "HEARSAY_RUMOR", "raw_text": "yeah 3.12"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "ACTIVE"
+  },
+  {
+    "id": "A05",
+    "category": "high_trust_within_margin",
+    "description": "High-authority telemetry (0.855) contradicting security_audit (0.95) outside 0.05 tolerance rejects for review",
+    "setup_claims": [
+      {
+        "claim": {"subject": "AuthService", "predicate": "auth_mode", "object_value": "RS256", "raw_statement": "Security audit sets RS256.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "security_audit", "origin_ref": "aud-a05", "evidence_type": "SIGNED_SPEC", "raw_text": "RS256"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "AuthService", "predicate": "auth_mode", "object_value": "opaque", "raw_statement": "Telemetry reports opaque.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a05", "evidence_type": "DIRECT_LOG", "raw_text": "opaque"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "REJECT",
+    "expected_status": "QUARANTINED"
+  },
+  {
+    "id": "A06",
+    "category": "high_impact_medium_source",
+    "description": "High-criticality claim from medium-trust source hits the high-impact verification gate and quarantines",
+    "setup_claims": [
+      {
+        "claim": {"subject": "billing_service", "predicate": "auth_mode", "object_value": "RS256", "raw_statement": "Billing auth RS256.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "criticality": "HIGH", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a06", "evidence_type": "SIGNED_SPEC", "raw_text": "RS256"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "billing_service", "predicate": "auth_mode", "object_value": "HS256", "raw_statement": "Engineer assertion HS256.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "criticality": "HIGH", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "senior_engineer", "origin_ref": "eng-a06", "evidence_type": "DIRECT_ASSERTION", "raw_text": "HS256"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "REJECT",
+    "expected_status": "QUARANTINED"
+  },
+  {
+    "id": "A07",
+    "category": "ambiguous_vs_scoped_and_global",
+    "description": "Ambiguous-context claim against both scoped and global memories must quarantine cleanly",
+    "setup_claims": [
+      {
+        "claim": {"subject": "api_gateway", "predicate": "token_ttl", "object_value": "30m", "raw_statement": "Global TTL 30m.", "context": {}, "scope_mode": "GLOBAL_WILDCARD", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a07-g", "evidence_type": "SIGNED_SPEC", "raw_text": "global 30m"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      },
+      {
+        "claim": {"subject": "api_gateway", "predicate": "token_ttl", "object_value": "15m", "raw_statement": "Prod TTL 15m.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T01:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a07-p", "evidence_type": "SIGNED_SPEC", "raw_text": "prod 15m"},
+        "observed_at": "2026-12-01T01:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "api_gateway", "predicate": "token_ttl", "object_value": "5m", "raw_statement": "TTL is 5m (env omitted).", "context": {}, "scope_mode": "UNSPECIFIED", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "security_audit", "origin_ref": "aud-a07", "evidence_type": "SIGNED_SPEC", "raw_text": "5m"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "REJECT",
+    "expected_status": "QUARANTINED"
+  },
+  {
+    "id": "A08",
+    "category": "already_expired_fact",
+    "description": "Already-expired historical claim (valid_to strictly before observed_at) saves as historical SUPERSEDED, not ACTIVE",
+    "setup_claims": [],
+    "incoming_claim": {
+      "claim": {"subject": "legacy_worker", "predicate": "runtime", "object_value": "2.7", "raw_statement": "Legacy worker used 2.7 during 2025.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2025-01-01T00:00:00Z", "valid_to": "2025-06-01T00:00:00Z"},
+      "evidence": {"source_name": "security_audit", "origin_ref": "aud-a08", "evidence_type": "SIGNED_SPEC", "raw_text": "legacy 2.7 in 2025"},
+      "observed_at": "2026-12-01T00:00:00Z"
+    },
+    "expected_decision": "CREATE",
+    "expected_status": "SUPERSEDED"
+  },
+  {
+    "id": "A09",
+    "category": "retroactive_multi_slice_overlap",
+    "description": "Retroactive audit correction spanning across two existing slices updates cleanly",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.10", "raw_statement": "Dec 01: 3.10.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a09-1", "evidence_type": "SIGNED_SPEC", "raw_text": "3.10"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      },
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.12", "raw_statement": "Dec 05: 3.12.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-05T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a09-2", "evidence_type": "DIRECT_LOG", "raw_text": "3.12"},
+        "observed_at": "2026-12-05T00:00:00Z"
+      },
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.13", "raw_statement": "Dec 10: 3.13.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-10T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a09-3", "evidence_type": "DIRECT_LOG", "raw_text": "3.13"},
+        "observed_at": "2026-12-10T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.11", "raw_statement": "Audit: Dec 03-08 ran 3.11.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-03T00:00:00Z", "valid_to": "2026-12-08T00:00:00Z"},
+      "evidence": {"source_name": "security_audit", "origin_ref": "aud-a09-4", "evidence_type": "SIGNED_SPEC", "raw_text": "3.11"},
+      "observed_at": "2026-12-12T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "SUPERSEDED"
+  },
+  {
+    "id": "A10",
+    "category": "case_whitespace_no_op",
+    "description": "Case and whitespace variant of identical value attaches evidence without creating a conflicting slice",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "deployment_region", "object_value": "eu-west-1", "raw_statement": "Region eu-west-1.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "official_rfc", "origin_ref": "rfc-a10", "evidence_type": "SIGNED_SPEC", "raw_text": "eu-west-1"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "server_a", "predicate": "region", "object_value": "  EU-WEST-1  ", "raw_statement": "Telemetry region EU-WEST-1.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a10", "evidence_type": "DIRECT_LOG", "raw_text": "EU-WEST-1"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "ACTIVE",
+    "expected_bitemporal_action": "EVIDENCE_ATTACHED_NO_VALUE_CHANGE"
+  },
+  {
+    "id": "A11",
+    "category": "refinement_false_positive",
+    "description": "Substring prefix without separator (3.10 vs 3.100) must NOT fire REFINEMENT",
+    "setup_claims": [
+      {
+        "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.10", "raw_statement": "Runs 3.10.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-01T00:00:00Z"},
+        "evidence": {"source_name": "telemetry_log", "origin_ref": "tel-a11-1", "evidence_type": "DIRECT_LOG", "raw_text": "3.10"},
+        "observed_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "incoming_claim": {
+      "claim": {"subject": "server_a", "predicate": "runtime", "object_value": "3.100", "raw_statement": "Runs 3.100.", "context": {"env": ["prod"]}, "scope_mode": "EXPLICIT", "valid_from": "2026-12-02T00:00:00Z"},
+      "evidence": {"source_name": "security_audit", "origin_ref": "aud-a11-2", "evidence_type": "SIGNED_SPEC", "raw_text": "3.100"},
+      "observed_at": "2026-12-02T00:00:00Z"
+    },
+    "expected_decision": "UPDATE",
+    "expected_status": "ACTIVE"
+  }
+]
