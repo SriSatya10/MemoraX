@@ -11,7 +11,14 @@ from pydantic import BaseModel
 from app.api.dependencies import MemoraXContainer, build_container, default_sources
 from app.config import get_settings
 from app.repositories import InMemoryMemoryRepository, PostgresMemoryRepository
-from app.scenarios import NovaPayScenarioError, run_novapay_scenario
+from app.scenarios import (
+    NovaPayScenarioError,
+    PythonDemoStepResult,
+    PythonRetrievalSnapshot,
+    run_novapay_scenario,
+    run_server_python_scenario,
+)
+from app.models.schemas import KnowledgeLagDiff
 
 
 logger = logging.getLogger(__name__)
@@ -40,6 +47,22 @@ class DemoSeedResponse(BaseModel):
     erroneous_memory_id: UUID
     quarantined_count: int
     rollback_executed: bool
+
+
+class PythonDemoSeedResponse(BaseModel):
+    """Complete 10-step Server A / Python demo payload returned after seeding."""
+
+    seeded: bool = True
+    scenario: Literal["python"] = "python"
+    memories_count: int
+    events_count: int
+    sources_count: int
+    quarantined_count: int
+    runtime_lineage_id: UUID
+    billing_lineage_id: UUID
+    steps: list[PythonDemoStepResult]
+    knowledge_lag: list[KnowledgeLagDiff]
+    retrieval_snapshots: list[PythonRetrievalSnapshot]
 
 
 class DemoResetResponse(BaseModel):
@@ -157,6 +180,46 @@ def seed_novapay_demo(
             erroneous_memory_id=result.erroneous_memory_id,
             quarantined_count=len(candidate_repo.list_quarantined_with_evidence()),
             rollback_executed=rollback_executed,
+        )
+
+
+@router.post("/python/seed", response_model=PythonDemoSeedResponse)
+def seed_python_demo(request: Request) -> PythonDemoSeedResponse:
+    """Seed a fresh in-memory container with the 10-step Server A Python scenario."""
+    _require_demo_mode(request)
+
+    with _get_demo_lock(request):
+        current: MemoraXContainer = request.app.state.container
+        _ensure_safe_in_memory_backend(current)
+
+        candidate_repo = InMemoryMemoryRepository(initial_sources=default_sources())
+        try:
+            result, _, _, _, ledger, _ = run_server_python_scenario(repo=candidate_repo)
+            new_container = build_container(
+                repo=candidate_repo,
+                extractor=current.extractor,
+            )
+        except Exception:
+            logger.exception("Unexpected failure while building Server A Python demo container")
+            raise HTTPException(
+                status_code=500,
+                detail="Python demo seeding failed due to an internal error. Active state was preserved.",
+            ) from None
+
+        request.app.state.container = new_container
+
+        return PythonDemoSeedResponse(
+            seeded=True,
+            scenario="python",
+            memories_count=len(candidate_repo.list_all_memories()),
+            events_count=len(ledger.list_events()),
+            sources_count=len(candidate_repo.list_sources()),
+            quarantined_count=len(candidate_repo.list_quarantined_with_evidence()),
+            runtime_lineage_id=result.runtime_lineage_id,
+            billing_lineage_id=result.billing_lineage_id,
+            steps=result.steps,
+            knowledge_lag=result.knowledge_lag,
+            retrieval_snapshots=result.retrieval_snapshots,
         )
 
 

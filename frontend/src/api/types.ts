@@ -476,6 +476,51 @@ export interface RetrieveResponse {
   conflicts: RetrievedConflictItem[];
 }
 
+export interface PythonDemoStepResult {
+  step_number: number;
+  title: string;
+  raw_input: string;
+  source_name: string;
+  source_trust: number;
+  decision: IngestionDecision;
+  resulting_status: MemoryStatus;
+  plain_reason: string;
+  confidence: number;
+  impact_summary: string;
+  subject: string;
+  predicate: string;
+  before_value?: string | null;
+  after_value?: string | null;
+  context: ContextMap;
+  valid_from: string;
+  valid_to?: string | null;
+  event_id?: string | null;
+  memory_id?: string | null;
+  lineage_id?: string | null;
+  explanation: TriageExplanation;
+  impact_report: ImpactReport;
+}
+
+export interface PythonRetrievalSnapshot {
+  label: string;
+  as_of: string;
+  result: RetrieveResponse;
+}
+
+export interface PythonDemoSeedResponse {
+  seeded: boolean;
+  scenario: "python";
+  memories_count: number;
+  events_count: number;
+  sources_count: number;
+  quarantined_count: number;
+  runtime_lineage_id: string;
+  billing_lineage_id: string;
+  steps: PythonDemoStepResult[];
+  knowledge_lag: KnowledgeLagDiff[];
+  retrieval_snapshots: PythonRetrievalSnapshot[];
+}
+
 export interface AuthConfigResponse {
   auth_enabled: boolean;
   google_client_id?: string | null;

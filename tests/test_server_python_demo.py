@@ -1,0 +1,90 @@
+"""End-to-end tests for the 10-step Server A / Python demo scenario and POST /demo/python/seed."""
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.models.schemas import IngestionDecision, MemoryStatus
+from app.repositories import PostgresMemoryRepository
+from app.scenarios.server_python_demo import run_server_python_scenario
+
+
+def test_server_python_scenario_10_steps_e2e() -> None:
+    res, repo, _, _, _ledger, _ = run_server_python_scenario()
+
+    assert len(res.steps) == 10
+    assert [s.step_number for s in res.steps] == list(range(1, 11))
+
+    by_num = {s.step_number: s for s in res.steps}
+    assert by_num[1].decision == IngestionDecision.CREATE
+    assert by_num[2].decision == IngestionDecision.CREATE
+    assert by_num[3].decision == IngestionDecision.UPDATE
+    assert by_num[3].impact_report.direct_count == 1
+    assert by_num[4].decision == IngestionDecision.REJECT
+    assert by_num[4].resulting_status == MemoryStatus.QUARANTINED
+    assert by_num[5].decision == IngestionDecision.REJECT
+    assert by_num[5].explanation.correlated_duplicate_detected is True
+    assert by_num[6].decision == IngestionDecision.COEXIST
+    assert by_num[6].after_value == "3.11"
+    assert by_num[7].decision == IngestionDecision.MODIFY
+    assert by_num[7].explanation.modify_subtype == "REFINEMENT"
+    assert by_num[7].after_value == "3.12.4"
+    assert by_num[8].decision == IngestionDecision.MODIFY
+    assert by_num[8].explanation.modify_subtype == "ADDITIVE"
+    assert by_num[8].after_value == "3.12.4, 3.10"
+    assert by_num[9].decision == IngestionDecision.UPDATE
+    assert by_num[9].explanation.bitemporal_action == "RETROACTIVE_BITEMPORAL_UPDATE"
+
+    # Billing dependent flagged NEEDS_REVIEW after Step 3 cascade
+    billing_open = repo.list_open_tx_memories(res.billing_lineage_id)
+    assert any(m.needs_review is True for m in billing_open)
+
+    # Knowledge lag explains Dec 04 belief shift (3.10 -> 3.12)
+    assert len(res.knowledge_lag) == 1
+    assert res.knowledge_lag[0].believed_then_value == "3.10"
+    assert res.knowledge_lag[0].known_now_value == "3.12"
+
+    # 3 as-of retrieval snapshots at Dec 02, Dec 04, Dec 10
+    assert len(res.retrieval_snapshots) == 3
+    assert [a.value for a in res.retrieval_snapshots[0].result.answers] == ["3.10"]
+    assert [a.value for a in res.retrieval_snapshots[1].result.answers] == ["3.12"]
+    assert [a.value for a in res.retrieval_snapshots[2].result.answers] == ["3.12.4"]
+    assert len(res.retrieval_snapshots[2].result.historical) >= 2
+    assert len(res.retrieval_snapshots[2].result.conflicts) >= 2
+
+
+def test_demo_python_seed_route_guards_and_payload() -> None:
+    # Disabled by default -> 403
+    disabled_client = TestClient(create_app(demo_mode=False))
+    assert disabled_client.post("/demo/python/seed").status_code == 403
+
+    # Active Postgres repo -> 409
+    pg_repo = PostgresMemoryRepository(database_url="postgresql://unused:unused@localhost:5432/unused")
+    pg_client = TestClient(create_app(repo=pg_repo, demo_mode=True))
+    assert pg_client.post("/demo/python/seed").status_code == 409
+
+    # Demo enabled in-memory -> 200 with full 10-step payload & updated shared container
+    client = TestClient(create_app(demo_mode=True))
+    resp = client.post("/demo/python/seed")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["seeded"] is True
+    assert body["scenario"] == "python"
+    assert len(body["steps"]) == 10
+    assert len(body["retrieval_snapshots"]) == 3
+    assert body["quarantined_count"] >= 2
+
+    # Shared /retrieve reflects seeded state
+    ret = client.post(
+        "/retrieve",
+        json={
+            "subject": "server_a",
+            "predicate": "runtime",
+            "context": {"env": ["prod"]},
+            "as_of": "2026-12-10T12:00:00Z",
+            "knowledge_time": "2026-12-10T12:00:00Z",
+            "include_historical": True,
+            "include_conflicts": True,
+        },
+    )
+    assert ret.status_code == 200
+    assert [a["value"] for a in ret.json()["answers"]] == ["3.12.4"]
